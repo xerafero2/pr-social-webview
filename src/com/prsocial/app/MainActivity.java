@@ -10,7 +10,6 @@ import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.webkit.CookieManager;
-import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -26,14 +25,25 @@ import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.text.SimpleDateFormat;
+import java.util.Date;
 import java.util.Locale;
 
 public class MainActivity extends Activity {
 
     private WebView webView;
-    private TextView tvUsername, tvLoginState, tvBalance, btnRefresh;
-    private TextView tvTasksOpen, tvSupportUnread, tvAccountStatus;
-    private boolean isFetchingBalance = false;
+    private View dashboardScroll, webContainer, dashboardContent, notLoggedCard, infoCard;
+    private TextView tvUsername, tvUserSub, tvBalance, tvBalanceSub, tvLastUpdate, btnRefreshBalance;
+    private TextView tvTasksOpen, tvSupportUnread, tvPremium, tvStatus, tvTrusted;
+    private TextView tvInfoId, tvInfoEmail, tvInfoRef, tvInfoRole, tvInfoCreated;
+    private LinearLayout navDashboard, navWeb;
+    private TextView navDashboardLabel, navWebLabel;
+
+    private int currentTab = 0; // 0 = Dashboard, 1 = PR.Social
+    private boolean webLoaded = false;
+    private boolean isFetching = false;
+    private boolean manualFetch = false;
+    private boolean loggedIn = false;
 
     private static final String UA =
         "Mozilla/5.0 (Linux; Android 15; 2410FPCC5G Build/AP3A.240905.015.A2) " +
@@ -45,14 +55,37 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
 
-        webView = findViewById(R.id.webview);
+        dashboardScroll = findViewById(R.id.dashboardScroll);
+        webContainer = findViewById(R.id.webContainer);
+        dashboardContent = findViewById(R.id.dashboardContent);
+        notLoggedCard = findViewById(R.id.notLoggedCard);
+        infoCard = findViewById(R.id.infoCard);
+
         tvUsername = findViewById(R.id.tvUsername);
-        tvLoginState = findViewById(R.id.tvLoginState);
+        tvUserSub = findViewById(R.id.tvUserSub);
         tvBalance = findViewById(R.id.tvBalance);
-        btnRefresh = findViewById(R.id.btnRefresh);
+        tvBalanceSub = findViewById(R.id.tvBalanceSub);
+        tvLastUpdate = findViewById(R.id.tvLastUpdate);
+        btnRefreshBalance = findViewById(R.id.btnRefreshBalance);
+
         tvTasksOpen = findViewById(R.id.tvTasksOpen);
         tvSupportUnread = findViewById(R.id.tvSupportUnread);
-        tvAccountStatus = findViewById(R.id.tvAccountStatus);
+        tvPremium = findViewById(R.id.tvPremium);
+        tvStatus = findViewById(R.id.tvStatus);
+        tvTrusted = findViewById(R.id.tvTrusted);
+
+        tvInfoId = findViewById(R.id.tvInfoId);
+        tvInfoEmail = findViewById(R.id.tvInfoEmail);
+        tvInfoRef = findViewById(R.id.tvInfoRef);
+        tvInfoRole = findViewById(R.id.tvInfoRole);
+        tvInfoCreated = findViewById(R.id.tvInfoCreated);
+
+        navDashboard = findViewById(R.id.navDashboard);
+        navWeb = findViewById(R.id.navWeb);
+        navDashboardLabel = findViewById(R.id.navDashboardLabel);
+        navWebLabel = findViewById(R.id.navWebLabel);
+
+        webView = findViewById(R.id.webview);
 
         applyEdgeToEdgeInsets();
 
@@ -66,28 +99,27 @@ public class MainActivity extends Activity {
         cm.setAcceptCookie(true);
         cm.setAcceptThirdPartyCookies(webView, true);
 
-        webView.addJavascriptInterface(new Bridge(), "PRSocialBridge");
         webView.setWebChromeClient(new WebChromeClient());
-
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public void onPageFinished(WebView view, String url) {
                 if (url != null && url.contains("pr.social")) {
-                    updateNavSelection(url);
-                    fetchBalance(false);
+                    if (hasTokenCookie()) {
+                        refreshDashboard(false);
+                    } else if (loggedIn) {
+                        runOnUiThread(() -> showNotLogged(false));
+                    }
                 }
             }
         });
 
-        btnRefresh.setOnClickListener(v -> fetchBalance(true));
+        navDashboard.setOnClickListener(v -> switchTab(0));
+        navWeb.setOnClickListener(v -> switchTab(1));
+        btnRefreshBalance.setOnClickListener(v -> refreshDashboard(true));
+        findViewById(R.id.btnOpenWeb).setOnClickListener(v -> switchTab(1));
 
-        setupNavItem(R.id.navHome, "https://pr.social/");
-        setupNavItem(R.id.navTasks, "https://pr.social/tasks");
-        setupNavItem(R.id.navMarket, "https://pr.social/market");
-        setupNavItem(R.id.navProfile, "https://pr.social/profile");
-
-        updateNavSelection(R.id.navProfile);
-        webView.loadUrl("https://pr.social/profile");
+        switchTab(0);
+        refreshDashboard(false);
     }
 
     private int dp(int v) {
@@ -95,9 +127,8 @@ public class MainActivity extends Activity {
     }
 
     private void applyEdgeToEdgeInsets() {
-        View topBar = findViewById(R.id.topBar);
-        View bottomNav = findViewById(R.id.bottomNav);
         View root = findViewById(R.id.root);
+        View bottomNav = findViewById(R.id.bottomNav);
 
         if (Build.VERSION.SDK_INT >= 30) {
             getWindow().setDecorFitsSystemWindows(false);
@@ -117,84 +148,48 @@ public class MainActivity extends Activity {
                     View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
         }
 
-        final int topBase = dp(12);
-        final int bottomBase = dp(8);
-
         root.setOnApplyWindowInsetsListener((v, insets) -> {
-            int topInset;
-            int bottomInset;
+            int top;
+            int bottom;
             if (Build.VERSION.SDK_INT >= 30) {
                 Insets bars = insets.getInsets(WindowInsets.Type.systemBars());
-                topInset = bars.top;
-                bottomInset = bars.bottom;
+                top = bars.top;
+                bottom = bars.bottom;
             } else {
-                topInset = insets.getSystemWindowInsetTop();
-                bottomInset = insets.getSystemWindowInsetBottom();
+                top = insets.getSystemWindowInsetTop();
+                bottom = insets.getSystemWindowInsetBottom();
             }
-            topBar.setPadding(dp(14), topBase + topInset, dp(14), dp(12));
-            bottomNav.setPadding(dp(8), dp(8), dp(8), bottomBase + bottomInset);
+            dashboardContent.setPadding(dp(16), dp(16) + top, dp(16), dp(16));
+            webContainer.setPadding(0, top, 0, 0);
+            bottomNav.setPadding(dp(8), dp(8), dp(8), dp(8) + bottom);
             return insets;
         });
         root.requestApplyInsets();
     }
 
-    private void setupNavItem(int viewId, String url) {
-        View v = findViewById(viewId);
-        v.setOnClickListener(view -> {
-            webView.loadUrl(url);
-            updateNavSelection(viewId);
-        });
-    }
-
-    private void updateNavSelection(String url) {
-        if (url == null) return;
-        if (url.contains("/profile")) updateNavSelection(R.id.navProfile);
-        else if (url.contains("/tasks")) updateNavSelection(R.id.navTasks);
-        else if (url.contains("/market")) updateNavSelection(R.id.navMarket);
-        else updateNavSelection(R.id.navHome);
-    }
-
-    private void updateNavSelection(int activeId) {
-        int[] ids = {R.id.navHome, R.id.navTasks, R.id.navMarket, R.id.navProfile};
-        for (int id : ids) {
-            LinearLayout item = findViewById(id);
-            boolean active = (id == activeId);
-            item.setSelected(active);
-            for (int i = 0; i < item.getChildCount(); i++) {
-                View c = item.getChildAt(i);
-                if (c instanceof TextView) {
-                    ((TextView) c).setTextColor(
-                            Color.parseColor(active ? "#2563EB" : "#64748B"));
-                }
-            }
+    private void switchTab(int tab) {
+        currentTab = tab;
+        dashboardScroll.setVisibility(tab == 0 ? View.VISIBLE : View.GONE);
+        webContainer.setVisibility(tab == 1 ? View.VISIBLE : View.GONE);
+        updateNavColors();
+        if (tab == 1 && !webLoaded) {
+            webLoaded = true;
+            webView.loadUrl("https://pr.social/");
+        }
+        if (tab == 0) {
+            refreshDashboard(false);
         }
     }
 
-    public class Bridge {
-        @JavascriptInterface
-        public void onJsFetchResult(int code, String body) {
-            if (code == 200) {
-                handleBalanceJson(body, true);
-            } else {
-                finishFetchError("JS HTTP " + code);
-            }
-        }
-
-        @JavascriptInterface
-        public void onJsFetchError(String err) {
-            finishFetchError("JS fetch: " + err);
-        }
+    private void updateNavColors() {
+        boolean dashActive = currentTab == 0;
+        navDashboard.setSelected(dashActive);
+        navWeb.setSelected(!dashActive);
+        navDashboardLabel.setTextColor(Color.parseColor(dashActive ? "#2563EB" : "#64748B"));
+        navWebLabel.setTextColor(Color.parseColor(dashActive ? "#64748B" : "#2563EB"));
     }
 
-    private void fetchBalance(boolean manual) {
-        if (isFetchingBalance && !manual) return;
-        isFetchingBalance = true;
-
-        if (manual) {
-            btnRefresh.setText("…");
-            Toast.makeText(this, "Mengecek saldo...", Toast.LENGTH_SHORT).show();
-        }
-
+    private String getCookies() {
         CookieManager cm = CookieManager.getInstance();
         String cookies = cm.getCookie("https://pr.social");
         if (cookies == null) cookies = "";
@@ -204,12 +199,29 @@ public class MainActivity extends Activity {
                 cookies = cookies.isEmpty() ? c2 : (cookies + "; " + c2);
             }
         }
+        return cookies;
+    }
 
-        final String finalCookies = cookies;
-        if (!finalCookies.contains("token=")) {
-            runJsFetchFallback(manual, "Token cookie belum terbaca, mencoba via WebView...");
+    private boolean hasTokenCookie() {
+        return getCookies().contains("token=");
+    }
+
+    private void refreshDashboard(boolean manual) {
+        manualFetch = manual;
+
+        if (!hasTokenCookie()) {
+            showNotLogged(manual);
             return;
         }
+
+        if (isFetching && !manual) return;
+        isFetching = true;
+
+        if (manual) {
+            btnRefreshBalance.setText("Memuat...");
+        }
+
+        final String cookies = getCookies();
 
         new Thread(() -> {
             HttpURLConnection conn = null;
@@ -221,7 +233,7 @@ public class MainActivity extends Activity {
                 conn.setReadTimeout(15000);
                 conn.setInstanceFollowRedirects(true);
 
-                conn.setRequestProperty("Cookie", finalCookies);
+                conn.setRequestProperty("Cookie", cookies);
                 conn.setRequestProperty("User-Agent", UA);
                 conn.setRequestProperty("Accept", "*/*");
                 conn.setRequestProperty("Referer", "https://pr.social/profile");
@@ -245,77 +257,137 @@ public class MainActivity extends Activity {
                         while ((line = br.readLine()) != null) sb.append(line);
                     }
                     handleBalanceJson(sb.toString(), manual);
+                } else if (code == 401) {
+                    runOnUiThread(() -> showNotLogged(manual));
                 } else {
-                    runJsFetchFallback(manual, "HTTP " + code + ", fallback WebView...");
+                    runOnUiThread(() -> showError("HTTP " + code, manual));
                 }
             } catch (Exception e) {
-                runJsFetchFallback(manual, "Native error: " + e.getMessage() + ", fallback WebView...");
+                runOnUiThread(() -> showError("Gagal terhubung", manual));
             } finally {
                 if (conn != null) conn.disconnect();
             }
         }).start();
     }
 
-    private void runJsFetchFallback(boolean manual, String reason) {
-        runOnUiThread(() -> {
-            if (manual) tvLoginState.setText(reason);
-            String js = "(function(){"
-                    + "fetch('/api/cabinet/frame',{method:'GET',credentials:'include',cache:'no-store',"
-                    + "headers:{'x-requested-with':'mark.via.gp','pragma':'no-cache','cache-control':'no-cache','accept':'*/*'}})"
-                    + ".then(function(r){return r.text().then(function(t){return {code:r.status,body:t};});})"
-                    + ".then(function(res){PRSocialBridge.onJsFetchResult(res.code,res.body);})"
-                    + ".catch(function(e){PRSocialBridge.onJsFetchError(String(e));});"
-                    + "})();";
-            webView.evaluateJavascript(js, null);
-        });
-    }
-
     private void handleBalanceJson(String body, boolean manual) {
         try {
             JSONObject json = new JSONObject(body);
             if (!json.optBoolean("ok")) {
-                finishFetchError("API ok=false");
+                runOnUiThread(() -> showError("Respon tidak valid", manual));
                 return;
             }
-            JSONObject user = json.getJSONObject("user");
-            String username = user.optString("username", "-");
-            double balance = user.optDouble("balance", 0.0);
-            boolean verified = user.optBoolean("email_verified", false);
-            String status = user.optString("status", "active");
+            JSONObject user = json.optJSONObject("user");
+            if (user == null) {
+                runOnUiThread(() -> showError("Data akun tidak ada", manual));
+                return;
+            }
+
+            final String username = user.optString("username", "-");
+            final double balance = user.optDouble("balance", 0.0);
+            final boolean verified = user.optBoolean("email_verified", false);
+            final boolean trusted = user.optBoolean("trusted", false);
+            final String status = user.optString("status", "-");
+            final int userId = user.optInt("id", 0);
+            final String email = user.optString("email", "-");
+            final String refCode = user.optString("ref_code", "-");
+            final String role = user.optString("role", "-");
+            String created = user.optString("created_at", "-");
+            if (created.length() >= 16) {
+                created = created.substring(0, 16).replace("T", " ");
+            }
+            final String createdFinal = created;
 
             JSONObject counts = json.optJSONObject("counts");
-            int tasksOpen = counts != null ? counts.optInt("tasks_open", 0) : 0;
-            int supportUnread = counts != null ? counts.optInt("support_unread", 0) : 0;
+            final int tasksOpen = counts != null ? counts.optInt("tasks_open", 0) : 0;
+            final int supportUnread = counts != null ? counts.optInt("support_unread", 0) : 0;
+            final int premiumOpen = counts != null ? counts.optInt("premium_open", 0) : 0;
+
+            final String timeNow = new SimpleDateFormat("HH:mm", Locale.US).format(new Date());
 
             runOnUiThread(() -> {
+                loggedIn = true;
+
                 tvUsername.setText(username);
-                tvLoginState.setText((verified ? "✓ Terverifikasi" : "Belum verifikasi") + " • " + status);
+                tvUserSub.setText((verified ? "✓ Terverifikasi" : "Belum verifikasi") + " • " + status);
                 tvBalance.setText(String.format(Locale.US, "$%.4f", balance));
-                tvTasksOpen.setText("📋 Tugas: " + tasksOpen);
-                tvSupportUnread.setText("💬 Pesan: " + supportUnread);
-                tvAccountStatus.setText("🛡️ " + status);
-                btnRefresh.setText("⟳");
-                isFetchingBalance = false;
-                if (manual) Toast.makeText(MainActivity.this, "Saldo diperbarui", Toast.LENGTH_SHORT).show();
+                tvBalanceSub.setText("ID " + userId + " • " + role);
+                tvLastUpdate.setText("Diperbarui " + timeNow);
+
+                tvTasksOpen.setText(String.valueOf(tasksOpen));
+                tvSupportUnread.setText(String.valueOf(supportUnread));
+                tvPremium.setText(String.valueOf(premiumOpen));
+                tvStatus.setText(status);
+                tvTrusted.setText(trusted ? "Akun terpercaya" : "Belum trusted");
+
+                tvInfoId.setText(String.valueOf(userId));
+                tvInfoEmail.setText(email);
+                tvInfoRef.setText(refCode);
+                tvInfoRole.setText(role);
+                tvInfoCreated.setText(createdFinal);
+
+                notLoggedCard.setVisibility(View.GONE);
+                infoCard.setVisibility(View.VISIBLE);
+
+                btnRefreshBalance.setText("↻ Refresh");
+                isFetching = false;
+                manualFetch = false;
+
+                if (manual) {
+                    Toast.makeText(MainActivity.this, "Saldo diperbarui", Toast.LENGTH_SHORT).show();
+                }
             });
         } catch (Exception e) {
-            finishFetchError("Parse error: " + e.getMessage());
+            runOnUiThread(() -> showError("Gagal membaca data", manual));
         }
     }
 
-    private void finishFetchError(String msg) {
-        runOnUiThread(() -> {
-            tvLoginState.setText(msg);
-            btnRefresh.setText("⟳");
-            isFetchingBalance = false;
-            Toast.makeText(MainActivity.this, "Cek saldo gagal: " + msg, Toast.LENGTH_LONG).show();
-        });
+    private void showNotLogged(boolean manual) {
+        loggedIn = false;
+        isFetching = false;
+        manualFetch = false;
+
+        tvUsername.setText("Belum Login");
+        tvUserSub.setText("Masuk melalui tab PR.Social");
+        tvBalance.setText("$0.0000");
+        tvBalanceSub.setText(manual ? "Silakan login terlebih dahulu" : "");
+        tvLastUpdate.setText("");
+
+        tvTasksOpen.setText("-");
+        tvSupportUnread.setText("-");
+        tvPremium.setText("-");
+        tvStatus.setText("-");
+        tvTrusted.setText("");
+
+        notLoggedCard.setVisibility(View.VISIBLE);
+        infoCard.setVisibility(View.GONE);
+
+        btnRefreshBalance.setText("↻ Refresh");
+
+        if (manual) {
+            Toast.makeText(this, "Anda belum login. Silakan login di tab PR.Social.",
+                    Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void showError(String msg, boolean manual) {
+        isFetching = false;
+        manualFetch = false;
+        btnRefreshBalance.setText("↻ Refresh");
+        if (manual) {
+            Toast.makeText(this, "Gagal memuat: " + msg, Toast.LENGTH_LONG).show();
+            if (!loggedIn) tvBalanceSub.setText(msg);
+        }
     }
 
     @Override
     public void onBackPressed() {
-        if (webView != null && webView.canGoBack()) {
-            webView.goBack();
+        if (currentTab == 1) {
+            if (webView != null && webView.canGoBack()) {
+                webView.goBack();
+            } else {
+                switchTab(0);
+            }
         } else {
             super.onBackPressed();
         }
