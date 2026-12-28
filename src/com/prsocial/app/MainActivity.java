@@ -26,7 +26,11 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.Locale;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public class MainActivity extends Activity {
 
@@ -49,9 +53,9 @@ public class MainActivity extends Activity {
     private int spoofSeed = 1337;
     private DeviceProfile spoofProfile = DeviceSpoof.get(0);
 
-    private static final String DEFAULT_UA =
-        "Mozilla/5.0 (Linux; Android 15; 2410FPCC5G Build/AP3A.240905.015.A2) " +
-        "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.8154.107 Mobile Safari/537.36";
+    private String realChromeFull = "152.0.7977.54";
+    private int realChromeMajor = 152;
+    private String spoofUa = "";
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -98,24 +102,25 @@ public class MainActivity extends Activity {
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
-        s.setUserAgentString(spoofProfile.ua);
 
         CookieManager cm = CookieManager.getInstance();
         cm.setAcceptCookie(true);
         cm.setAcceptThirdPartyCookies(webView, true);
 
+        detectRealChromeVersion();
+        rebuildSpoofUa();
         updateSpoofLabel();
 
         webView.setWebChromeClient(new WebChromeClient());
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
-                DeviceSpoof.inject(view, spoofProfile, spoofSeed);
+                DeviceSpoof.inject(view, spoofProfile, spoofSeed, realChromeFull, realChromeMajor);
             }
 
             @Override
             public void onPageFinished(WebView view, String url) {
-                DeviceSpoof.inject(view, spoofProfile, spoofSeed);
+                DeviceSpoof.inject(view, spoofProfile, spoofSeed, realChromeFull, realChromeMajor);
                 if (url != null && url.contains("pr.social")) {
                     injectBottomNavFix(view);
                     if (hasTokenCookie()) {
@@ -139,9 +144,28 @@ public class MainActivity extends Activity {
         refreshDashboard(false);
     }
 
+    private void detectRealChromeVersion() {
+        try {
+            String ua = WebSettings.getDefaultUserAgent(this);
+            Matcher m = Pattern.compile("Chrome/([0-9.]+)").matcher(ua);
+            if (m.find()) {
+                realChromeFull = m.group(1);
+                try {
+                    realChromeMajor = Integer.parseInt(realChromeFull.split("\\.")[0]);
+                } catch (Exception ignored) {}
+            }
+        } catch (Exception ignored) {}
+    }
+
+    private void rebuildSpoofUa() {
+        spoofUa = DeviceSpoof.buildUa(spoofProfile, realChromeFull);
+        webView.getSettings().setUserAgentString(spoofUa);
+    }
+
     private void updateSpoofLabel() {
         tvSpoofProfile.setText("Profil [" + (spoofIndex + 1) + "/" + DeviceSpoof.size() + "]: "
-                + spoofProfile.label + " (Android " + spoofProfile.android + ")");
+                + spoofProfile.label + " (Android " + spoofProfile.android
+                + ", Chrome " + realChromeFull + ")");
     }
 
     private void showSelectProfileDialog() {
@@ -156,10 +180,13 @@ public class MainActivity extends Activity {
                     spoofIndex = which;
                     spoofProfile = DeviceSpoof.get(spoofIndex);
                     spoofSeed = 1337 + spoofIndex * 97;
-                    webView.getSettings().setUserAgentString(spoofProfile.ua);
-                    DeviceSpoof.inject(webView, spoofProfile, spoofSeed);
+                    rebuildSpoofUa();
+                    DeviceSpoof.inject(webView, spoofProfile, spoofSeed, realChromeFull, realChromeMajor);
                     updateSpoofLabel();
                     Toast.makeText(this, "Profil: " + spoofProfile.label, Toast.LENGTH_SHORT).show();
+                    if (currentTab == 1 && webView.getUrl() != null) {
+                        webView.reload();
+                    }
                     dialog.dismiss();
                 })
                 .setNegativeButton("Tutup", null)
@@ -196,15 +223,20 @@ public class MainActivity extends Activity {
         dashboardScroll.setVisibility(View.GONE);
         webContainer.setVisibility(View.VISIBLE);
         updateNavColors();
-        webView.getSettings().setUserAgentString(spoofProfile.ua);
-        webView.loadUrl(url, getExtraHeaders());
+        webView.loadUrl(url, buildClientHintHeaders());
     }
 
-    private java.util.Map<String, String> getExtraHeaders() {
-        java.util.Map<String, String> h = new java.util.HashMap<>();
+    private Map<String, String> buildClientHintHeaders() {
+        Map<String, String> h = new HashMap<>();
         h.put("Accept-Language", "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7");
         h.put("Sec-CH-UA-Mobile", "?1");
         h.put("Sec-CH-UA-Platform", "\"Android\"");
+        h.put("Sec-CH-UA-Platform-Version", "\"" + spoofProfile.platformVersion() + "\"");
+        h.put("Sec-CH-UA-Model", "\"" + spoofProfile.model + "\"");
+        h.put("Sec-CH-UA", "\"Not)A;Brand\";v=\"24\", \"Chromium\";v=\"" + realChromeMajor
+                + "\", \"Google Chrome\";v=\"" + realChromeMajor + "\"");
+        h.put("Sec-CH-UA-Full-Version-List", "\"Not)A;Brand\";v=\"24.0.0.0\", \"Chromium\";v=\""
+                + realChromeFull + "\", \"Google Chrome\";v=\"" + realChromeFull + "\"");
         return h;
     }
 
@@ -230,7 +262,7 @@ public class MainActivity extends Activity {
         if (tab == 1) {
             if (!webLoaded) {
                 webLoaded = true;
-                webView.loadUrl("https://pr.social/", getExtraHeaders());
+                webView.loadUrl("https://pr.social/", buildClientHintHeaders());
             }
             webView.postDelayed(() -> injectBottomNavFix(webView), 200);
             webView.postDelayed(() -> injectBottomNavFix(webView), 800);
@@ -254,31 +286,20 @@ public class MainActivity extends Activity {
     private void injectBottomNavFix(WebView view) {
         String js =
             "(function(){"
-            + "if(window.__prSocialDockInstalled){"
-            + "  if(window.__prSocialDock) window.__prSocialDock();"
-            + "  return;"
-            + "}"
+            + "if(window.__prSocialDockInstalled){if(window.__prSocialDock)window.__prSocialDock();return;}"
             + "window.__prSocialDockInstalled=true;"
             + "function hasModalOpen(){"
             + "  try{"
             + "    var sel='[role=\"dialog\"],[aria-modal=\"true\"],[data-state=\"open\"],[data-headlessui-state=\"open\"],dialog[open]';"
             + "    var ds=document.querySelectorAll(sel);"
-            + "    for(var i=0;i<ds.length;i++){"
-            + "      var d=ds[i];"
-            + "      var r=d.getBoundingClientRect();"
-            + "      if(r.width>0&&r.height>window.innerHeight*0.15) return true;"
-            + "    }"
+            + "    for(var i=0;i<ds.length;i++){var d=ds[i];var r=d.getBoundingClientRect();if(r.width>0&&r.height>window.innerHeight*0.15)return true;}"
             + "    var els=document.querySelectorAll('div,section,aside');"
             + "    for(var j=0;j<els.length;j++){"
-            + "      var e=els[j];"
-            + "      if(e.getAttribute('data-pr-docked')==='1') continue;"
-            + "      var cs=getComputedStyle(e);"
-            + "      var z=parseInt(cs.zIndex||'0',10);"
+            + "      var e=els[j];if(e.getAttribute('data-pr-docked')==='1')continue;"
+            + "      var cs=getComputedStyle(e);var z=parseInt(cs.zIndex||'0',10);"
             + "      if((cs.position==='fixed'||cs.position==='absolute')&&z>=40){"
             + "        var rr=e.getBoundingClientRect();"
-            + "        if(rr.width>window.innerWidth*0.75&&rr.height>120&&rr.bottom>window.innerHeight*0.55){"
-            + "          return true;"
-            + "        }"
+            + "        if(rr.width>window.innerWidth*0.75&&rr.height>120&&rr.bottom>window.innerHeight*0.55)return true;"
             + "      }"
             + "    }"
             + "  }catch(e){}"
@@ -301,41 +322,19 @@ public class MainActivity extends Activity {
             + "  try{"
             + "    var modal=hasModalOpen();"
             + "    var metas=document.querySelectorAll('meta[name=\"viewport\"]');"
-            + "    for(var i=0;i<metas.length;i++){"
-            + "      var c=metas[i].getAttribute('content')||'';"
-            + "      if(c.indexOf('viewport-fit')>=0){"
-            + "        metas[i].setAttribute('content',c.replace(/viewport-fit\\s*=\\s*[^,\\s]+/gi,''));"
-            + "      }"
-            + "    }"
-            + "    var w=window.innerWidth;"
-            + "    var els=document.querySelectorAll('nav,div,ul,footer');"
-            + "    var best=null,bestArea=1e18;"
+            + "    for(var i=0;i<metas.length;i++){var c=metas[i].getAttribute('content')||'';if(c.indexOf('viewport-fit')>=0)metas[i].setAttribute('content',c.replace(/viewport-fit\\s*=\\s*[^,\\s]+/gi,''));}"
+            + "    var w=window.innerWidth;var els=document.querySelectorAll('nav,div,ul,footer');var best=null,bestArea=1e18;"
             + "    for(var j=0;j<els.length;j++){"
-            + "      var el=els[j];"
-            + "      var t=(el.innerText||'');"
+            + "      var el=els[j];var t=(el.innerText||'');"
             + "      if(t.indexOf('Beranda')>=0&&t.indexOf('Tugas')>=0&&(t.indexOf('Dompet')>=0||t.indexOf('Lainnya')>=0)){"
             + "        var r=el.getBoundingClientRect();"
-            + "        if(r.width>w*0.8&&r.height>=36&&r.height<=140){"
-            + "          var a=r.width*r.height;"
-            + "          if(a<bestArea){bestArea=a;best=el;}"
-            + "        }"
+            + "        if(r.width>w*0.8&&r.height>=36&&r.height<=140){var a=r.width*r.height;if(a<bestArea){bestArea=a;best=el;}}"
             + "      }"
             + "    }"
-            + "    if(!best) return;"
-            + "    if(modal){"
-            + "      if(best.getAttribute('data-pr-docked')==='1'){"
-            + "        best.style.setProperty('z-index','1','important');"
-            + "      }"
-            + "      return;"
-            + "    }"
-            + "    if(best.getAttribute('data-pr-docked')==='1'"
-            + "       &&best.style.position==='fixed'"
-            + "       &&best.style.bottom==='0px'"
-            + "       &&best.style.zIndex==='20'){"
-            + "      return;"
-            + "    }"
-            + "    best.setAttribute('data-pr-docked','1');"
-            + "    clearBlock(best);"
+            + "    if(!best)return;"
+            + "    if(modal){if(best.getAttribute('data-pr-docked')==='1')best.style.setProperty('z-index','1','important');return;}"
+            + "    if(best.getAttribute('data-pr-docked')==='1'&&best.style.position==='fixed'&&best.style.bottom==='0px'&&best.style.zIndex==='20')return;"
+            + "    best.setAttribute('data-pr-docked','1');clearBlock(best);"
             + "    best.style.setProperty('position','fixed','important');"
             + "    best.style.setProperty('bottom','0px','important');"
             + "    best.style.setProperty('left','0px','important');"
@@ -344,22 +343,13 @@ public class MainActivity extends Activity {
             + "    best.style.setProperty('transform','none','important');"
             + "    best.style.setProperty('z-index','20','important');"
             + "    var par=best.parentElement;"
-            + "    if(par&&par!==document.body){"
-            + "      par.style.setProperty('padding-bottom','0px','important');"
-            + "      par.style.setProperty('margin-bottom','0px','important');"
-            + "    }"
+            + "    if(par&&par!==document.body){par.style.setProperty('padding-bottom','0px','important');par.style.setProperty('margin-bottom','0px','important');}"
             + "  }catch(e){}"
             + "}"
             + "window.__prSocialDock=dock;"
             + "dock();"
             + "setTimeout(dock,100);setTimeout(dock,400);setTimeout(dock,1000);setTimeout(dock,2500);"
-            + "try{"
-            + "  var mo=new MutationObserver(function(){"
-            + "    if(window.__dockTimer)return;"
-            + "    window.__dockTimer=setTimeout(function(){window.__dockTimer=null;dock();},150);"
-            + "  });"
-            + "  mo.observe(document.body||document.documentElement,{childList:true,subtree:true});"
-            + "}catch(e){}"
+            + "try{var mo=new MutationObserver(function(){if(window.__dockTimer)return;window.__dockTimer=setTimeout(function(){window.__dockTimer=null;dock();},150);});mo.observe(document.body||document.documentElement,{childList:true,subtree:true});}catch(e){}"
             + "document.addEventListener('click',function(){setTimeout(dock,200);setTimeout(dock,700);},true);"
             + "window.addEventListener('popstate',function(){setTimeout(dock,200);});"
             + "window.addEventListener('resize',dock);"
@@ -386,21 +376,13 @@ public class MainActivity extends Activity {
 
     private void refreshDashboard(boolean manual) {
         manualFetch = manual;
-
-        if (!hasTokenCookie()) {
-            showNotLogged(manual);
-            return;
-        }
-
+        if (!hasTokenCookie()) { showNotLogged(manual); return; }
         if (isFetching && !manual) return;
         isFetching = true;
-
-        if (manual) {
-            btnRefreshBalance.setText("Memuat...");
-        }
+        if (manual) btnRefreshBalance.setText("Memuat...");
 
         final String cookies = getCookies();
-        final String ua = spoofProfile != null ? spoofProfile.ua : DEFAULT_UA;
+        final String ua = spoofUa;
 
         new Thread(() -> {
             HttpURLConnection conn = null;
@@ -419,12 +401,12 @@ public class MainActivity extends Activity {
                 conn.setRequestProperty("x-requested-with", "mark.via.gp");
                 conn.setRequestProperty("pragma", "no-cache");
                 conn.setRequestProperty("cache-control", "no-cache");
-                conn.setRequestProperty("sec-ch-ua-platform", "\"Android\"");
-                conn.setRequestProperty("sec-ch-ua-mobile", "?1");
-                conn.setRequestProperty("sec-ch-ua", "\"Not/A)Brand\";v=\"8\", \"Chromium\";v=\"159\"");
-                conn.setRequestProperty("sec-fetch-site", "same-origin");
-                conn.setRequestProperty("sec-fetch-mode", "cors");
-                conn.setRequestProperty("sec-fetch-dest", "empty");
+                conn.setRequestProperty("Sec-CH-UA-Platform", "\"Android\"");
+                conn.setRequestProperty("Sec-CH-UA-Mobile", "?1");
+                conn.setRequestProperty("Sec-CH-UA-Model", "\"" + spoofProfile.model + "\"");
+                conn.setRequestProperty("Sec-CH-UA-Platform-Version", "\"" + spoofProfile.platformVersion() + "\"");
+                conn.setRequestProperty("Sec-CH-UA", "\"Not)A;Brand\";v=\"24\", \"Chromium\";v=\"" + realChromeMajor + "\", \"Google Chrome\";v=\"" + realChromeMajor + "\"");
+                conn.setRequestProperty("Sec-CH-UA-Full-Version-List", "\"Not)A;Brand\";v=\"24.0.0.0\", \"Chromium\";v=\"" + realChromeFull + "\", \"Google Chrome\";v=\"" + realChromeFull + "\"");
                 conn.setRequestProperty("Accept-Language", "en,id-ID;q=0.9,id;q=0.8,en-US;q=0.7");
 
                 int code = conn.getResponseCode();
@@ -461,7 +443,6 @@ public class MainActivity extends Activity {
                 runOnUiThread(() -> showError("Data akun tidak ada", manual));
                 return;
             }
-
             final String username = user.optString("username", "-");
             final double balance = user.optDouble("balance", 0.0);
             final boolean verified = user.optBoolean("email_verified", false);
@@ -472,39 +453,29 @@ public class MainActivity extends Activity {
             final String refCode = user.optString("ref_code", "-");
             final String role = user.optString("role", "-");
             String created = user.optString("created_at", "-");
-            if (created.length() >= 16) {
-                created = created.substring(0, 16).replace("T", " ");
-            }
+            if (created.length() >= 16) created = created.substring(0, 16).replace("T", " ");
             final String createdFinal = created;
             final String timeNow = new SimpleDateFormat("HH:mm", Locale.US).format(new Date());
 
             runOnUiThread(() -> {
                 loggedIn = true;
-
                 tvUsername.setText(username);
-                tvUserSub.setText((verified ? "Terverifikasi" : "Belum verifikasi")
-                        + " • " + status + (trusted ? " • Terpercaya" : ""));
+                tvUserSub.setText((verified ? "Terverifikasi" : "Belum verifikasi") + " • " + status + (trusted ? " • Terpercaya" : ""));
                 tvBalance.setText(String.format(Locale.US, "$%.4f", balance));
                 tvBalanceSub.setText("ID " + userId + " • " + role);
                 tvLastUpdate.setText("Diperbarui " + timeNow);
-
                 tvInfoId.setText(String.valueOf(userId));
                 tvInfoEmail.setText(email);
                 tvInfoRef.setText(refCode);
                 tvInfoRole.setText(role);
                 tvInfoStatus.setText(status + (trusted ? " • Terpercaya" : ""));
                 tvInfoCreated.setText(createdFinal);
-
                 notLoggedCard.setVisibility(View.GONE);
                 infoCard.setVisibility(View.VISIBLE);
-
                 btnRefreshBalance.setText("Refresh");
                 isFetching = false;
                 manualFetch = false;
-
-                if (manual) {
-                    Toast.makeText(MainActivity.this, "Saldo diperbarui", Toast.LENGTH_SHORT).show();
-                }
+                if (manual) Toast.makeText(MainActivity.this, "Saldo diperbarui", Toast.LENGTH_SHORT).show();
             });
         } catch (Exception e) {
             runOnUiThread(() -> showError("Gagal membaca data", manual));
@@ -515,21 +486,15 @@ public class MainActivity extends Activity {
         loggedIn = false;
         isFetching = false;
         manualFetch = false;
-
         tvUsername.setText("Belum Login");
         tvUserSub.setText("Masuk melalui tab PR.Social");
         tvBalance.setText("$0.0000");
         tvBalanceSub.setText(manual ? "Silakan login terlebih dahulu" : "");
         tvLastUpdate.setText("");
-
         notLoggedCard.setVisibility(View.VISIBLE);
         infoCard.setVisibility(View.GONE);
         btnRefreshBalance.setText("Refresh");
-
-        if (manual) {
-            Toast.makeText(this, "Anda belum login. Silakan login di tab PR.Social.",
-                    Toast.LENGTH_SHORT).show();
-        }
+        if (manual) Toast.makeText(this, "Anda belum login. Silakan login di tab PR.Social.", Toast.LENGTH_SHORT).show();
     }
 
     private void showError(String msg, boolean manual) {
@@ -545,13 +510,8 @@ public class MainActivity extends Activity {
     @Override
     public void onBackPressed() {
         if (currentTab == 1) {
-            if (webView != null && webView.canGoBack()) {
-                webView.goBack();
-            } else {
-                switchTab(0);
-            }
-        } else {
-            super.onBackPressed();
-        }
+            if (webView != null && webView.canGoBack()) webView.goBack();
+            else switchTab(0);
+        } else super.onBackPressed();
     }
 }
