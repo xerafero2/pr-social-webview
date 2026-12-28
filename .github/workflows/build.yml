@@ -29,11 +29,13 @@ jobs:
 
       - name: Generate R.java + base APK
         run: |
-          mkdir -p build/gen build/classes
-          ${{ steps.sp.outputs.bt }}/aapt package -f \
+          mkdir -p build/gen/com/prsocial/app build/classes
+          ${{ steps.sp.outputs.bt }}/aapt package -f -m \
             -M AndroidManifest.xml -S res \
             -I ${{ steps.sp.outputs.pl }}/android.jar \
             -J build/gen -F build/base.apk
+          echo "--- Cek R.java ---"
+          ls -la build/gen/com/prsocial/app/
 
       - name: Compile Java
         run: |
