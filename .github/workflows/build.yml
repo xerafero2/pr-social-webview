@@ -50,7 +50,7 @@ jobs:
             -cp "${{ steps.sp.outputs.pl }}/android.jar" \
             -d build/classes \
             build/gen/com/prsocial/app/R.java \
-            src/com/prsocial/app/MainActivity.java
+            $(find src -name '*.java')
 
       - name: DEX
         run: |
