@@ -2,6 +2,7 @@ package com.prsocial.app;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.graphics.Color;
 import android.os.Build;
 import android.os.Bundle;
@@ -33,6 +34,7 @@ public class MainActivity extends Activity {
     private View dashboardScroll, webContainer, notLoggedCard, infoCard;
     private TextView tvUsername, tvUserSub, tvBalance, tvBalanceSub, tvLastUpdate, btnRefreshBalance;
     private TextView tvInfoId, tvInfoEmail, tvInfoRef, tvInfoRole, tvInfoStatus, tvInfoCreated;
+    private TextView tvSpoofProfile, btnSelectProfile, btnTestFingerprint;
     private LinearLayout navDashboard, navWeb;
     private ImageView ivNavDashboard, ivNavWeb;
     private TextView navDashboardLabel, navWebLabel;
@@ -43,7 +45,11 @@ public class MainActivity extends Activity {
     private boolean manualFetch = false;
     private boolean loggedIn = false;
 
-    private static final String UA =
+    private int spoofIndex = 0;
+    private int spoofSeed = 1337;
+    private DeviceProfile spoofProfile = DeviceSpoof.get(0);
+
+    private static final String DEFAULT_UA =
         "Mozilla/5.0 (Linux; Android 15; 2410FPCC5G Build/AP3A.240905.015.A2) " +
         "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.8154.107 Mobile Safari/537.36";
 
@@ -74,6 +80,10 @@ public class MainActivity extends Activity {
         tvInfoStatus = findViewById(R.id.tvInfoStatus);
         tvInfoCreated = findViewById(R.id.tvInfoCreated);
 
+        tvSpoofProfile = findViewById(R.id.tvSpoofProfile);
+        btnSelectProfile = findViewById(R.id.btnSelectProfile);
+        btnTestFingerprint = findViewById(R.id.btnTestFingerprint);
+
         navDashboard = findViewById(R.id.navDashboard);
         navWeb = findViewById(R.id.navWeb);
         ivNavDashboard = findViewById(R.id.ivNavDashboard);
@@ -87,17 +97,25 @@ public class MainActivity extends Activity {
         WebSettings s = webView.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
-        s.setUserAgentString(UA);
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
+        s.setUserAgentString(spoofProfile.ua);
 
         CookieManager cm = CookieManager.getInstance();
         cm.setAcceptCookie(true);
         cm.setAcceptThirdPartyCookies(webView, true);
 
+        updateSpoofLabel();
+
         webView.setWebChromeClient(new WebChromeClient());
         webView.setWebViewClient(new WebViewClient() {
             @Override
+            public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
+                DeviceSpoof.inject(view, spoofProfile, spoofSeed);
+            }
+
+            @Override
             public void onPageFinished(WebView view, String url) {
+                DeviceSpoof.inject(view, spoofProfile, spoofSeed);
                 if (url != null && url.contains("pr.social")) {
                     injectBottomNavFix(view);
                     if (hasTokenCookie()) {
@@ -114,8 +132,80 @@ public class MainActivity extends Activity {
         btnRefreshBalance.setOnClickListener(v -> refreshDashboard(true));
         findViewById(R.id.btnOpenWeb).setOnClickListener(v -> switchTab(1));
 
+        btnSelectProfile.setOnClickListener(v -> showSelectProfileDialog());
+        btnTestFingerprint.setOnClickListener(v -> showTestSiteDialog());
+
         switchTab(0);
         refreshDashboard(false);
+    }
+
+    private void updateSpoofLabel() {
+        tvSpoofProfile.setText("Profil [" + (spoofIndex + 1) + "/" + DeviceSpoof.size() + "]: "
+                + spoofProfile.label + " (Android " + spoofProfile.android + ")");
+    }
+
+    private void showSelectProfileDialog() {
+        final String[] items = new String[DeviceSpoof.size()];
+        for (int i = 0; i < items.length; i++) {
+            DeviceProfile d = DeviceSpoof.PROFILES[i];
+            items[i] = d.label + " — Android " + d.android + " (" + d.screenW + "x" + d.screenH + ")";
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Pilih Device Profile")
+                .setSingleChoiceItems(items, spoofIndex, (dialog, which) -> {
+                    spoofIndex = which;
+                    spoofProfile = DeviceSpoof.get(spoofIndex);
+                    spoofSeed = 1337 + spoofIndex * 97;
+                    webView.getSettings().setUserAgentString(spoofProfile.ua);
+                    DeviceSpoof.inject(webView, spoofProfile, spoofSeed);
+                    updateSpoofLabel();
+                    Toast.makeText(this, "Profil: " + spoofProfile.label, Toast.LENGTH_SHORT).show();
+                    dialog.dismiss();
+                })
+                .setNegativeButton("Tutup", null)
+                .show();
+    }
+
+    private void showTestSiteDialog() {
+        final String[] sites = new String[]{
+            "BrowserLeaks — Canvas",
+            "BrowserLeaks — WebGL",
+            "AmiUnique — Fingerprint",
+            "CreepJS — Detection",
+            "PR.Social — Beranda"
+        };
+        new AlertDialog.Builder(this)
+                .setTitle("Cek Fingerprint (" + spoofProfile.label + ")")
+                .setItems(sites, (dialog, which) -> {
+                    String url;
+                    switch (which) {
+                        case 0: url = "https://browserleaks.com/canvas"; break;
+                        case 1: url = "https://browserleaks.com/webgl"; break;
+                        case 2: url = "https://amiunique.org/fingerprint"; break;
+                        case 3: url = "https://creepjs.org"; break;
+                        default: url = "https://pr.social/"; break;
+                    }
+                    openTestUrl(url);
+                })
+                .setNegativeButton("Batal", null)
+                .show();
+    }
+
+    private void openTestUrl(String url) {
+        currentTab = 1;
+        dashboardScroll.setVisibility(View.GONE);
+        webContainer.setVisibility(View.VISIBLE);
+        updateNavColors();
+        webView.getSettings().setUserAgentString(spoofProfile.ua);
+        webView.loadUrl(url, getExtraHeaders());
+    }
+
+    private java.util.Map<String, String> getExtraHeaders() {
+        java.util.Map<String, String> h = new java.util.HashMap<>();
+        h.put("Accept-Language", "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7");
+        h.put("Sec-CH-UA-Mobile", "?1");
+        h.put("Sec-CH-UA-Platform", "\"Android\"");
+        return h;
     }
 
     private void setupWindowSystemBars() {
@@ -124,7 +214,6 @@ public class MainActivity extends Activity {
         }
         getWindow().setStatusBarColor(Color.parseColor("#F4F6FB"));
         getWindow().setNavigationBarColor(Color.parseColor("#FFFFFF"));
-
         int flags = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
         if (Build.VERSION.SDK_INT >= 26) {
             flags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
@@ -141,7 +230,7 @@ public class MainActivity extends Activity {
         if (tab == 1) {
             if (!webLoaded) {
                 webLoaded = true;
-                webView.loadUrl("https://pr.social/");
+                webView.loadUrl("https://pr.social/", getExtraHeaders());
             }
             webView.postDelayed(() -> injectBottomNavFix(webView), 200);
             webView.postDelayed(() -> injectBottomNavFix(webView), 800);
@@ -311,6 +400,7 @@ public class MainActivity extends Activity {
         }
 
         final String cookies = getCookies();
+        final String ua = spoofProfile != null ? spoofProfile.ua : DEFAULT_UA;
 
         new Thread(() -> {
             HttpURLConnection conn = null;
@@ -323,7 +413,7 @@ public class MainActivity extends Activity {
                 conn.setInstanceFollowRedirects(true);
 
                 conn.setRequestProperty("Cookie", cookies);
-                conn.setRequestProperty("User-Agent", UA);
+                conn.setRequestProperty("User-Agent", ua);
                 conn.setRequestProperty("Accept", "*/*");
                 conn.setRequestProperty("Referer", "https://pr.social/profile");
                 conn.setRequestProperty("x-requested-with", "mark.via.gp");
@@ -386,7 +476,6 @@ public class MainActivity extends Activity {
                 created = created.substring(0, 16).replace("T", " ");
             }
             final String createdFinal = created;
-
             final String timeNow = new SimpleDateFormat("HH:mm", Locale.US).format(new Date());
 
             runOnUiThread(() -> {
@@ -435,7 +524,6 @@ public class MainActivity extends Activity {
 
         notLoggedCard.setVisibility(View.VISIBLE);
         infoCard.setVisibility(View.GONE);
-
         btnRefreshBalance.setText("Refresh");
 
         if (manual) {
