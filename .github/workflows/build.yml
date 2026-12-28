@@ -33,7 +33,9 @@ jobs:
           ${{ steps.sp.outputs.bt }}/aapt package -f -m \
             -M AndroidManifest.xml -S res \
             -I ${{ steps.sp.outputs.pl }}/android.jar \
-            -J build/gen -F build/base.apk
+            -J build/gen -F build/base.apk \
+            --min-sdk-version 24 \
+            --target-sdk-version 35
           echo "--- Cek R.java ---"
           ls -la build/gen/com/prsocial/app/
 
@@ -47,7 +49,7 @@ jobs:
 
       - name: DEX
         run: |
-          ${{ steps.sp.outputs.bt }}/d8 --min-api 26 \
+          ${{ steps.sp.outputs.bt }}/d8 --min-api 24 \
             --lib "${{ steps.sp.outputs.pl }}/android.jar" \
             --output build/ \
             $(find build/classes -name '*.class')
@@ -66,7 +68,12 @@ jobs:
           ${{ steps.sp.outputs.bt }}/apksigner sign \
             --ks debug.keystore --ks-pass pass:android \
             --key-pass pass:android \
+            --v1-signing-enabled true \
+            --v2-signing-enabled true \
+            --v3-signing-enabled true \
             --out pr-social.apk build/aligned.apk
+          echo "--- Verifikasi signature ---"
+          ${{ steps.sp.outputs.bt }}/apksigner verify --print-certs pr-social.apk
           ls -lh pr-social.apk
 
       - name: Upload APK
