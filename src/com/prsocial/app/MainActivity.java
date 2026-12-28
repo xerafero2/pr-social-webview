@@ -32,8 +32,7 @@ public class MainActivity extends Activity {
     private WebView webView;
     private View dashboardScroll, webContainer, notLoggedCard, infoCard;
     private TextView tvUsername, tvUserSub, tvBalance, tvBalanceSub, tvLastUpdate, btnRefreshBalance;
-    private TextView tvTasksOpen, tvSupportUnread, tvPremium, tvStatus, tvTrusted;
-    private TextView tvInfoId, tvInfoEmail, tvInfoRef, tvInfoRole, tvInfoCreated;
+    private TextView tvInfoId, tvInfoEmail, tvInfoRef, tvInfoRole, tvInfoStatus, tvInfoCreated;
     private LinearLayout navDashboard, navWeb;
     private ImageView ivNavDashboard, ivNavWeb;
     private TextView navDashboardLabel, navWebLabel;
@@ -68,16 +67,11 @@ public class MainActivity extends Activity {
         tvLastUpdate = findViewById(R.id.tvLastUpdate);
         btnRefreshBalance = findViewById(R.id.btnRefreshBalance);
 
-        tvTasksOpen = findViewById(R.id.tvTasksOpen);
-        tvSupportUnread = findViewById(R.id.tvSupportUnread);
-        tvPremium = findViewById(R.id.tvPremium);
-        tvStatus = findViewById(R.id.tvStatus);
-        tvTrusted = findViewById(R.id.tvTrusted);
-
         tvInfoId = findViewById(R.id.tvInfoId);
         tvInfoEmail = findViewById(R.id.tvInfoEmail);
         tvInfoRef = findViewById(R.id.tvInfoRef);
         tvInfoRole = findViewById(R.id.tvInfoRole);
+        tvInfoStatus = findViewById(R.id.tvInfoStatus);
         tvInfoCreated = findViewById(R.id.tvInfoCreated);
 
         navDashboard = findViewById(R.id.navDashboard);
@@ -393,32 +387,23 @@ public class MainActivity extends Activity {
             }
             final String createdFinal = created;
 
-            JSONObject counts = json.optJSONObject("counts");
-            final int tasksOpen = counts != null ? counts.optInt("tasks_open", 0) : 0;
-            final int supportUnread = counts != null ? counts.optInt("support_unread", 0) : 0;
-            final int premiumOpen = counts != null ? counts.optInt("premium_open", 0) : 0;
-
             final String timeNow = new SimpleDateFormat("HH:mm", Locale.US).format(new Date());
 
             runOnUiThread(() -> {
                 loggedIn = true;
 
                 tvUsername.setText(username);
-                tvUserSub.setText((verified ? "Terverifikasi" : "Belum verifikasi") + " • " + status);
+                tvUserSub.setText((verified ? "Terverifikasi" : "Belum verifikasi")
+                        + " • " + status + (trusted ? " • Terpercaya" : ""));
                 tvBalance.setText(String.format(Locale.US, "$%.4f", balance));
                 tvBalanceSub.setText("ID " + userId + " • " + role);
                 tvLastUpdate.setText("Diperbarui " + timeNow);
-
-                tvTasksOpen.setText(String.valueOf(tasksOpen));
-                tvSupportUnread.setText(String.valueOf(supportUnread));
-                tvPremium.setText(String.valueOf(premiumOpen));
-                tvStatus.setText(status);
-                tvTrusted.setText(trusted ? "Akun terpercaya" : "Belum trusted");
 
                 tvInfoId.setText(String.valueOf(userId));
                 tvInfoEmail.setText(email);
                 tvInfoRef.setText(refCode);
                 tvInfoRole.setText(role);
+                tvInfoStatus.setText(status + (trusted ? " • Terpercaya" : ""));
                 tvInfoCreated.setText(createdFinal);
 
                 notLoggedCard.setVisibility(View.GONE);
@@ -447,12 +432,6 @@ public class MainActivity extends Activity {
         tvBalance.setText("$0.0000");
         tvBalanceSub.setText(manual ? "Silakan login terlebih dahulu" : "");
         tvLastUpdate.setText("");
-
-        tvTasksOpen.setText("-");
-        tvSupportUnread.setText("-");
-        tvPremium.setText("-");
-        tvStatus.setText("-");
-        tvTrusted.setText("");
 
         notLoggedCard.setVisibility(View.VISIBLE);
         infoCard.setVisibility(View.GONE);

@@ -27,6 +27,11 @@ jobs:
           echo "BT=$BT"
           echo "PL=$PL"
 
+      - name: Auto increment versionCode
+        run: |
+          sed -i "s/android:versionCode=\"[0-9]*\"/android:versionCode=\"$(( ${{ github.run_number }} + 100 ))\"/" AndroidManifest.xml
+          grep versionCode AndroidManifest.xml
+
       - name: Generate R.java + base APK
         run: |
           mkdir -p build/gen/com/prsocial/app build/classes
@@ -58,16 +63,19 @@ jobs:
         run: |
           cd build && zip -uj base.apk classes.dex && cd ..
 
+      - name: Decode keystore
+        run: |
+          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > prsocial.keystore
+          ls -lh prsocial.keystore
+
       - name: Align & sign
         run: |
           ${{ steps.sp.outputs.bt }}/zipalign -f 4 build/base.apk build/aligned.apk
-          keytool -genkey -v -keystore debug.keystore \
-            -alias androiddebugkey -storepass android -keypass android \
-            -keyalg RSA -keysize 2048 -validity 10000 \
-            -dname "CN=Android Debug,O=Android,C=US"
           ${{ steps.sp.outputs.bt }}/apksigner sign \
-            --ks debug.keystore --ks-pass pass:android \
-            --key-pass pass:android \
+            --ks prsocial.keystore \
+            --ks-key-alias prsocial \
+            --ks-pass pass:prsocial123 \
+            --key-pass pass:prsocial123 \
             --v1-signing-enabled true \
             --v2-signing-enabled true \
             --v3-signing-enabled true \
