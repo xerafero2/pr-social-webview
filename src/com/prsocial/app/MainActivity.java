@@ -14,6 +14,7 @@ import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -37,9 +38,10 @@ public class MainActivity extends Activity {
     private TextView tvTasksOpen, tvSupportUnread, tvPremium, tvStatus, tvTrusted;
     private TextView tvInfoId, tvInfoEmail, tvInfoRef, tvInfoRole, tvInfoCreated;
     private LinearLayout navDashboard, navWeb;
+    private ImageView ivNavDashboard, ivNavWeb;
     private TextView navDashboardLabel, navWebLabel;
 
-    private int currentTab = 0; // 0 = Dashboard, 1 = PR.Social
+    private int currentTab = 0;
     private boolean webLoaded = false;
     private boolean isFetching = false;
     private boolean manualFetch = false;
@@ -82,6 +84,8 @@ public class MainActivity extends Activity {
 
         navDashboard = findViewById(R.id.navDashboard);
         navWeb = findViewById(R.id.navWeb);
+        ivNavDashboard = findViewById(R.id.ivNavDashboard);
+        ivNavWeb = findViewById(R.id.ivNavWeb);
         navDashboardLabel = findViewById(R.id.navDashboardLabel);
         navWebLabel = findViewById(R.id.navWebLabel);
 
@@ -104,6 +108,7 @@ public class MainActivity extends Activity {
             @Override
             public void onPageFinished(WebView view, String url) {
                 if (url != null && url.contains("pr.social")) {
+                    injectBottomNavFix(view);
                     if (hasTokenCookie()) {
                         refreshDashboard(false);
                     } else if (loggedIn) {
@@ -161,7 +166,7 @@ public class MainActivity extends Activity {
             }
             dashboardContent.setPadding(dp(16), dp(16) + top, dp(16), dp(16));
             webContainer.setPadding(0, top, 0, 0);
-            bottomNav.setPadding(dp(8), dp(8), dp(8), dp(8) + bottom);
+            bottomNav.setPadding(dp(8), dp(6), dp(8), dp(6) + bottom);
             return insets;
         });
         root.requestApplyInsets();
@@ -176,6 +181,9 @@ public class MainActivity extends Activity {
             webLoaded = true;
             webView.loadUrl("https://pr.social/");
         }
+        if (tab == 1) {
+            webView.postDelayed(() -> injectBottomNavFix(webView), 300);
+        }
         if (tab == 0) {
             refreshDashboard(false);
         }
@@ -185,8 +193,54 @@ public class MainActivity extends Activity {
         boolean dashActive = currentTab == 0;
         navDashboard.setSelected(dashActive);
         navWeb.setSelected(!dashActive);
-        navDashboardLabel.setTextColor(Color.parseColor(dashActive ? "#2563EB" : "#64748B"));
-        navWebLabel.setTextColor(Color.parseColor(dashActive ? "#64748B" : "#2563EB"));
+        int active = Color.parseColor("#2563EB");
+        int inactive = Color.parseColor("#64748B");
+        ivNavDashboard.setColorFilter(dashActive ? active : inactive);
+        ivNavWeb.setColorFilter(!dashActive ? active : inactive);
+        navDashboardLabel.setTextColor(dashActive ? active : inactive);
+        navWebLabel.setTextColor(!dashActive ? active : inactive);
+    }
+
+    private void injectBottomNavFix(WebView view) {
+        String js =
+            "(function(){"
+            + "function dock(){"
+            + "try{"
+            + "var w=window.innerWidth;"
+            + "var els=document.querySelectorAll('nav,div,ul,footer');"
+            + "var best=null;"
+            + "for(var i=0;i<els.length;i++){"
+            + "var el=els[i];"
+            + "var t=(el.innerText||'');"
+            + "if(t.indexOf('Beranda')>=0&&t.indexOf('Tugas')>=0&&(t.indexOf('Dompet')>=0||t.indexOf('Lainnya')>=0)){"
+            + "var r=el.getBoundingClientRect();"
+            + "if(r.width>w*0.8&&r.height>30&&r.height<180){best=el;break;}"
+            + "}"
+            + "}"
+            + "if(best){"
+            + "best.style.setProperty('position','fixed','important');"
+            + "best.style.setProperty('bottom','0px','important');"
+            + "best.style.setProperty('left','0px','important');"
+            + "best.style.setProperty('right','0px','important');"
+            + "best.style.setProperty('z-index','2147483000','important');"
+            + "var p=best.parentElement;"
+            + "while(p){"
+            + "var cs=getComputedStyle(p);"
+            + "if(cs.transform&&cs.transform!=='none'){p.style.setProperty('transform','none','important');}"
+            + "if(cs.filter&&cs.filter!=='none'){p.style.setProperty('filter','none','important');}"
+            + "if(cs.perspective&&cs.perspective!=='none'){p.style.setProperty('perspective','none','important');}"
+            + "if(p===document.body)break;"
+            + "p=p.parentElement;"
+            + "}"
+            + "}"
+            + "document.body.style.setProperty('padding-bottom','0px','important');"
+            + "document.documentElement.style.setProperty('padding-bottom','0px','important');"
+            + "}catch(e){}"
+            + "}"
+            + "dock();setTimeout(dock,500);setTimeout(dock,1500);setTimeout(dock,3000);"
+            + "window.addEventListener('resize',dock);"
+            + "})();";
+        view.evaluateJavascript(js, null);
     }
 
     private String getCookies() {
@@ -309,7 +363,7 @@ public class MainActivity extends Activity {
                 loggedIn = true;
 
                 tvUsername.setText(username);
-                tvUserSub.setText((verified ? "✓ Terverifikasi" : "Belum verifikasi") + " • " + status);
+                tvUserSub.setText((verified ? "Terverifikasi" : "Belum verifikasi") + " • " + status);
                 tvBalance.setText(String.format(Locale.US, "$%.4f", balance));
                 tvBalanceSub.setText("ID " + userId + " • " + role);
                 tvLastUpdate.setText("Diperbarui " + timeNow);
@@ -329,7 +383,7 @@ public class MainActivity extends Activity {
                 notLoggedCard.setVisibility(View.GONE);
                 infoCard.setVisibility(View.VISIBLE);
 
-                btnRefreshBalance.setText("↻ Refresh");
+                btnRefreshBalance.setText("Refresh");
                 isFetching = false;
                 manualFetch = false;
 
@@ -362,7 +416,7 @@ public class MainActivity extends Activity {
         notLoggedCard.setVisibility(View.VISIBLE);
         infoCard.setVisibility(View.GONE);
 
-        btnRefreshBalance.setText("↻ Refresh");
+        btnRefreshBalance.setText("Refresh");
 
         if (manual) {
             Toast.makeText(this, "Anda belum login. Silakan login di tab PR.Social.",
@@ -373,7 +427,7 @@ public class MainActivity extends Activity {
     private void showError(String msg, boolean manual) {
         isFetching = false;
         manualFetch = false;
-        btnRefreshBalance.setText("↻ Refresh");
+        btnRefreshBalance.setText("Refresh");
         if (manual) {
             Toast.makeText(this, "Gagal memuat: " + msg, Toast.LENGTH_LONG).show();
             if (!loggedIn) tvBalanceSub.setText(msg);

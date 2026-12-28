@@ -11,7 +11,7 @@
         android:layout_height="0dp"
         android:layout_weight="1">
 
-        <!-- ============ DASHBOARD SCREEN ============ -->
+        <!-- DASHBOARD -->
         <ScrollView
             android:id="@+id/dashboardScroll"
             android:layout_width="match_parent"
@@ -29,7 +29,7 @@
                 android:paddingTop="16dp"
                 android:paddingBottom="16dp">
 
-                <!-- Header akun -->
+                <!-- Header -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -38,14 +38,14 @@
                     android:background="@drawable/bg_card"
                     android:padding="16dp">
 
-                    <TextView
-                        android:id="@+id/tvAvatar"
+                    <ImageView
+                        android:id="@+id/ivAvatar"
                         android:layout_width="48dp"
                         android:layout_height="48dp"
-                        android:gravity="center"
-                        android:text="👤"
-                        android:textSize="22sp"
-                        android:background="@drawable/bg_circle_avatar" />
+                        android:background="@drawable/bg_circle_avatar"
+                        android:padding="12dp"
+                        android:src="@drawable/ic_user"
+                        android:tint="#FFFFFF" />
 
                     <LinearLayout
                         android:layout_width="0dp"
@@ -128,11 +128,14 @@
                             android:id="@+id/btnRefreshBalance"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
+                            android:drawableStart="@drawable/ic_refresh"
+                            android:drawableTint="#FFFFFF"
+                            android:drawablePadding="6dp"
                             android:paddingLeft="14dp"
                             android:paddingRight="14dp"
                             android:paddingTop="9dp"
                             android:paddingBottom="9dp"
-                            android:text="↻ Refresh"
+                            android:text="Refresh"
                             android:textSize="12sp"
                             android:textStyle="bold"
                             android:textColor="#FFFFFF"
@@ -151,7 +154,7 @@
                         android:textColor="#64748B" />
                 </LinearLayout>
 
-                <!-- Card belum login -->
+                <!-- Belum login -->
                 <LinearLayout
                     android:id="@+id/notLoggedCard"
                     android:layout_width="match_parent"
@@ -214,7 +217,10 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="📋 Tugas"
+                            android:drawableStart="@drawable/ic_task"
+                            android:drawableTint="#64748B"
+                            android:drawablePadding="6dp"
+                            android:text="Tugas"
                             android:textSize="12sp"
                             android:textColor="#64748B" />
 
@@ -248,7 +254,10 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="💬 Pesan"
+                            android:drawableStart="@drawable/ic_message"
+                            android:drawableTint="#64748B"
+                            android:drawablePadding="6dp"
+                            android:text="Pesan"
                             android:textSize="12sp"
                             android:textColor="#64748B" />
 
@@ -290,7 +299,10 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="⭐ Premium"
+                            android:drawableStart="@drawable/ic_star"
+                            android:drawableTint="#64748B"
+                            android:drawablePadding="6dp"
+                            android:text="Premium"
                             android:textSize="12sp"
                             android:textColor="#64748B" />
 
@@ -324,7 +336,10 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="🛡️ Status"
+                            android:drawableStart="@drawable/ic_shield"
+                            android:drawableTint="#64748B"
+                            android:drawablePadding="6dp"
+                            android:text="Status"
                             android:textSize="12sp"
                             android:textColor="#64748B" />
 
@@ -348,7 +363,7 @@
                     </LinearLayout>
                 </LinearLayout>
 
-                <!-- Informasi akun -->
+                <!-- Info akun -->
                 <LinearLayout
                     android:id="@+id/infoCard"
                     android:layout_width="match_parent"
@@ -490,7 +505,7 @@
             </LinearLayout>
         </ScrollView>
 
-        <!-- ============ WEB SCREEN ============ -->
+        <!-- WEB -->
         <LinearLayout
             android:id="@+id/webContainer"
             android:layout_width="match_parent"
@@ -502,11 +517,12 @@
             <WebView
                 android:id="@+id/webview"
                 android:layout_width="match_parent"
-                android:layout_height="match_parent" />
+                android:layout_height="0dp"
+                android:layout_weight="1" />
         </LinearLayout>
     </FrameLayout>
 
-    <!-- ============ BOTTOM NAV (2 tab) ============ -->
+    <!-- Bottom nav -->
     <LinearLayout
         android:id="@+id/bottomNav"
         android:layout_width="match_parent"
@@ -515,8 +531,8 @@
         android:background="@drawable/bg_nav_bar"
         android:paddingLeft="8dp"
         android:paddingRight="8dp"
-        android:paddingTop="8dp"
-        android:paddingBottom="8dp"
+        android:paddingTop="6dp"
+        android:paddingBottom="6dp"
         android:elevation="8dp">
 
         <LinearLayout
@@ -531,11 +547,11 @@
             android:clickable="true"
             android:focusable="true">
 
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="📊"
-                android:textSize="18sp" />
+            <ImageView
+                android:id="@+id/ivNavDashboard"
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:src="@drawable/ic_dashboard" />
 
             <TextView
                 android:id="@+id/navDashboardLabel"
@@ -559,11 +575,11 @@
             android:clickable="true"
             android:focusable="true">
 
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="🌐"
-                android:textSize="18sp" />
+            <ImageView
+                android:id="@+id/ivNavWeb"
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:src="@drawable/ic_globe" />
 
             <TextView
                 android:id="@+id/navWebLabel"
