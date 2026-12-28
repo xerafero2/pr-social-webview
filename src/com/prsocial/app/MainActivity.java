@@ -3,12 +3,9 @@ package com.prsocial.app;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.graphics.Color;
-import android.graphics.Insets;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
-import android.view.WindowInsets;
-import android.view.WindowInsetsController;
 import android.webkit.CookieManager;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
@@ -33,7 +30,7 @@ import java.util.Locale;
 public class MainActivity extends Activity {
 
     private WebView webView;
-    private View dashboardScroll, webContainer, dashboardContent, notLoggedCard, infoCard;
+    private View dashboardScroll, webContainer, notLoggedCard, infoCard;
     private TextView tvUsername, tvUserSub, tvBalance, tvBalanceSub, tvLastUpdate, btnRefreshBalance;
     private TextView tvTasksOpen, tvSupportUnread, tvPremium, tvStatus, tvTrusted;
     private TextView tvInfoId, tvInfoEmail, tvInfoRef, tvInfoRole, tvInfoCreated;
@@ -57,9 +54,10 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
 
+        setupWindowSystemBars();
+
         dashboardScroll = findViewById(R.id.dashboardScroll);
         webContainer = findViewById(R.id.webContainer);
-        dashboardContent = findViewById(R.id.dashboardContent);
         notLoggedCard = findViewById(R.id.notLoggedCard);
         infoCard = findViewById(R.id.infoCard);
 
@@ -90,8 +88,7 @@ public class MainActivity extends Activity {
         navWebLabel = findViewById(R.id.navWebLabel);
 
         webView = findViewById(R.id.webview);
-
-        applyEdgeToEdgeInsets();
+        webView.setBackgroundColor(Color.WHITE);
 
         WebSettings s = webView.getSettings();
         s.setJavaScriptEnabled(true);
@@ -127,49 +124,18 @@ public class MainActivity extends Activity {
         refreshDashboard(false);
     }
 
-    private int dp(int v) {
-        return Math.round(v * getResources().getDisplayMetrics().density);
-    }
-
-    private void applyEdgeToEdgeInsets() {
-        View root = findViewById(R.id.root);
-        View bottomNav = findViewById(R.id.bottomNav);
-
+    private void setupWindowSystemBars() {
         if (Build.VERSION.SDK_INT >= 30) {
-            getWindow().setDecorFitsSystemWindows(false);
-            getWindow().setStatusBarColor(Color.TRANSPARENT);
-            getWindow().setNavigationBarColor(Color.TRANSPARENT);
-            WindowInsetsController c = getWindow().getInsetsController();
-            if (c != null) {
-                int flags = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS |
-                        WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
-                c.setSystemBarsAppearance(flags, flags);
-            }
-        } else {
-            getWindow().getDecorView().setSystemUiVisibility(
-                    View.SYSTEM_UI_FLAG_LAYOUT_STABLE |
-                    View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN |
-                    View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION |
-                    View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
+            getWindow().setDecorFitsSystemWindows(true);
         }
+        getWindow().setStatusBarColor(Color.parseColor("#F4F6FB"));
+        getWindow().setNavigationBarColor(Color.parseColor("#FFFFFF"));
 
-        root.setOnApplyWindowInsetsListener((v, insets) -> {
-            int top;
-            int bottom;
-            if (Build.VERSION.SDK_INT >= 30) {
-                Insets bars = insets.getInsets(WindowInsets.Type.systemBars());
-                top = bars.top;
-                bottom = bars.bottom;
-            } else {
-                top = insets.getSystemWindowInsetTop();
-                bottom = insets.getSystemWindowInsetBottom();
-            }
-            dashboardContent.setPadding(dp(16), dp(16) + top, dp(16), dp(16));
-            webContainer.setPadding(0, top, 0, 0);
-            bottomNav.setPadding(dp(8), dp(6), dp(8), dp(6) + bottom);
-            return insets;
-        });
-        root.requestApplyInsets();
+        int flags = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+        if (Build.VERSION.SDK_INT >= 26) {
+            flags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+        }
+        getWindow().getDecorView().setSystemUiVisibility(flags);
     }
 
     private void switchTab(int tab) {
@@ -177,14 +143,15 @@ public class MainActivity extends Activity {
         dashboardScroll.setVisibility(tab == 0 ? View.VISIBLE : View.GONE);
         webContainer.setVisibility(tab == 1 ? View.VISIBLE : View.GONE);
         updateNavColors();
-        if (tab == 1 && !webLoaded) {
-            webLoaded = true;
-            webView.loadUrl("https://pr.social/");
-        }
+
         if (tab == 1) {
-            webView.postDelayed(() -> injectBottomNavFix(webView), 300);
-        }
-        if (tab == 0) {
+            if (!webLoaded) {
+                webLoaded = true;
+                webView.loadUrl("https://pr.social/");
+            }
+            webView.postDelayed(() -> injectBottomNavFix(webView), 200);
+            webView.postDelayed(() -> injectBottomNavFix(webView), 800);
+        } else {
             refreshDashboard(false);
         }
     }
@@ -204,40 +171,83 @@ public class MainActivity extends Activity {
     private void injectBottomNavFix(WebView view) {
         String js =
             "(function(){"
+            + "if(window.__prSocialDockInstalled){"
+            + "  if(window.__prSocialDock) window.__prSocialDock();"
+            + "  return;"
+            + "}"
+            + "window.__prSocialDockInstalled=true;"
+            + "function clearBlock(el){"
+            + "  var p=el.parentElement;"
+            + "  while(p&&p!==document.documentElement){"
+            + "    var cs=getComputedStyle(p);"
+            + "    if(cs.transform&&cs.transform!=='none')p.style.setProperty('transform','none','important');"
+            + "    if(cs.translate&&cs.translate!=='none')p.style.setProperty('translate','none','important');"
+            + "    if(cs.scale&&cs.scale!=='none')p.style.setProperty('scale','none','important');"
+            + "    if(cs.rotate&&cs.rotate!=='none')p.style.setProperty('rotate','none','important');"
+            + "    if(cs.perspective&&cs.perspective!=='none')p.style.setProperty('perspective','none','important');"
+            + "    if(cs.filter&&cs.filter!=='none')p.style.setProperty('filter','none','important');"
+            + "    if(cs.backdropFilter&&cs.backdropFilter!=='none')p.style.setProperty('backdrop-filter','none','important');"
+            + "    if(cs.willChange&&cs.willChange!=='auto')p.style.setProperty('will-change','auto','important');"
+            + "    if(cs.contain&&cs.contain!=='none')p.style.setProperty('contain','none','important');"
+            + "    p=p.parentElement;"
+            + "  }"
+            + "}"
             + "function dock(){"
+            + "  try{"
+            + "    var metas=document.querySelectorAll('meta[name=\"viewport\"]');"
+            + "    for(var i=0;i<metas.length;i++){"
+            + "      var c=metas[i].getAttribute('content')||'';"
+            + "      if(c.indexOf('viewport-fit')>=0){"
+            + "        metas[i].setAttribute('content',c.replace(/viewport-fit\\s*=\\s*[^,\\s]+/gi,''));"
+            + "      }"
+            + "    }"
+            + "    var w=window.innerWidth;"
+            + "    var els=document.querySelectorAll('nav,div,ul,footer');"
+            + "    var best=null,bestArea=1e18;"
+            + "    for(var j=0;j<els.length;j++){"
+            + "      var el=els[j];"
+            + "      var t=(el.innerText||'');"
+            + "      if(t.indexOf('Beranda')>=0&&t.indexOf('Tugas')>=0&&(t.indexOf('Dompet')>=0||t.indexOf('Lainnya')>=0)){"
+            + "        var r=el.getBoundingClientRect();"
+            + "        if(r.width>w*0.8&&r.height>=36&&r.height<=140){"
+            + "          var a=r.width*r.height;"
+            + "          if(a<bestArea){bestArea=a;best=el;}"
+            + "        }"
+            + "      }"
+            + "    }"
+            + "    if(best){"
+            + "      if(best.getAttribute('data-pr-docked')==='1'&&best.style.position==='fixed'&&best.style.bottom==='0px'){"
+            + "        return;"
+            + "      }"
+            + "      best.setAttribute('data-pr-docked','1');"
+            + "      clearBlock(best);"
+            + "      best.style.setProperty('position','fixed','important');"
+            + "      best.style.setProperty('bottom','0px','important');"
+            + "      best.style.setProperty('left','0px','important');"
+            + "      best.style.setProperty('right','0px','important');"
+            + "      best.style.setProperty('margin-bottom','0px','important');"
+            + "      best.style.setProperty('transform','none','important');"
+            + "      best.style.setProperty('z-index','2147483000','important');"
+            + "      var par=best.parentElement;"
+            + "      if(par&&par!==document.body){"
+            + "        par.style.setProperty('padding-bottom','0px','important');"
+            + "        par.style.setProperty('margin-bottom','0px','important');"
+            + "      }"
+            + "    }"
+            + "  }catch(e){}"
+            + "}"
+            + "window.__prSocialDock=dock;"
+            + "dock();"
+            + "setTimeout(dock,100);setTimeout(dock,400);setTimeout(dock,1000);setTimeout(dock,2500);"
             + "try{"
-            + "var w=window.innerWidth;"
-            + "var els=document.querySelectorAll('nav,div,ul,footer');"
-            + "var best=null;"
-            + "for(var i=0;i<els.length;i++){"
-            + "var el=els[i];"
-            + "var t=(el.innerText||'');"
-            + "if(t.indexOf('Beranda')>=0&&t.indexOf('Tugas')>=0&&(t.indexOf('Dompet')>=0||t.indexOf('Lainnya')>=0)){"
-            + "var r=el.getBoundingClientRect();"
-            + "if(r.width>w*0.8&&r.height>30&&r.height<180){best=el;break;}"
-            + "}"
-            + "}"
-            + "if(best){"
-            + "best.style.setProperty('position','fixed','important');"
-            + "best.style.setProperty('bottom','0px','important');"
-            + "best.style.setProperty('left','0px','important');"
-            + "best.style.setProperty('right','0px','important');"
-            + "best.style.setProperty('z-index','2147483000','important');"
-            + "var p=best.parentElement;"
-            + "while(p){"
-            + "var cs=getComputedStyle(p);"
-            + "if(cs.transform&&cs.transform!=='none'){p.style.setProperty('transform','none','important');}"
-            + "if(cs.filter&&cs.filter!=='none'){p.style.setProperty('filter','none','important');}"
-            + "if(cs.perspective&&cs.perspective!=='none'){p.style.setProperty('perspective','none','important');}"
-            + "if(p===document.body)break;"
-            + "p=p.parentElement;"
-            + "}"
-            + "}"
-            + "document.body.style.setProperty('padding-bottom','0px','important');"
-            + "document.documentElement.style.setProperty('padding-bottom','0px','important');"
+            + "  var mo=new MutationObserver(function(){"
+            + "    if(window.__dockTimer)return;"
+            + "    window.__dockTimer=setTimeout(function(){window.__dockTimer=null;dock();},150);"
+            + "  });"
+            + "  mo.observe(document.body||document.documentElement,{childList:true,subtree:true});"
             + "}catch(e){}"
-            + "}"
-            + "dock();setTimeout(dock,500);setTimeout(dock,1500);setTimeout(dock,3000);"
+            + "document.addEventListener('click',function(){setTimeout(dock,200);setTimeout(dock,700);},true);"
+            + "window.addEventListener('popstate',function(){setTimeout(dock,200);});"
             + "window.addEventListener('resize',dock);"
             + "})();";
         view.evaluateJavascript(js, null);
