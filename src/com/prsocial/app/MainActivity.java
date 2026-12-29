@@ -8,7 +8,9 @@ import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.view.KeyEvent;
 import android.view.View;
+import android.view.inputmethod.EditorInfo;
 import android.webkit.CookieManager;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -16,6 +18,7 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -44,6 +47,8 @@ import java.util.regex.Pattern;
 public class MainActivity extends Activity {
 
     private WebView webView;
+    private EditText etUrl;
+    private TextView btnGoUrl;
     private View dashboardScroll, webContainer, notLoggedCard, infoCard;
     private TextView tvUsername, tvUserSub, tvBalance, tvBalanceSub, tvLastUpdate, btnRefreshBalance;
     private TextView tvInfoId, tvInfoEmail, tvInfoRef, tvInfoRole, tvInfoStatus, tvInfoCreated;
@@ -96,6 +101,9 @@ public class MainActivity extends Activity {
         tvSpoofProfile = findViewById(R.id.tvSpoofProfile);
         btnSelectProfile = findViewById(R.id.btnSelectProfile);
 
+        etUrl = findViewById(R.id.etUrl);
+        btnGoUrl = findViewById(R.id.btnGoUrl);
+
         navDashboard = findViewById(R.id.navDashboard);
         navWeb = findViewById(R.id.navWeb);
         ivNavDashboard = findViewById(R.id.ivNavDashboard);
@@ -139,7 +147,17 @@ public class MainActivity extends Activity {
             }
 
             @Override
+            public void doUpdateVisitedHistory(WebView view, String url, boolean isReload) {
+                if (etUrl != null && url != null && !url.equals("about:blank")) {
+                    etUrl.setText(url);
+                }
+            }
+
+            @Override
             public void onPageFinished(WebView view, String url) {
+                if (etUrl != null && url != null && !url.equals("about:blank")) {
+                    etUrl.setText(url);
+                }
                 DeviceSpoof.inject(view, spoofProfile, spoofSeed, realChromeFull, realChromeMajor);
                 if (url != null && url.contains("pr.social")) {
                     injectBottomNavFix(view);
@@ -156,11 +174,31 @@ public class MainActivity extends Activity {
         navWeb.setOnClickListener(v -> switchTab(1));
         btnRefreshBalance.setOnClickListener(v -> refreshDashboard(true));
         findViewById(R.id.btnOpenWeb).setOnClickListener(v -> switchTab(1));
-
         btnSelectProfile.setOnClickListener(v -> showSelectProfileDialog());
+        btnGoUrl.setOnClickListener(v -> loadFromUrlBar());
+        etUrl.setOnEditorActionListener((v, actionId, event) -> {
+            if (actionId == EditorInfo.IME_ACTION_GO
+                    || (event != null && event.getKeyCode() == KeyEvent.KEYCODE_ENTER)) {
+                loadFromUrlBar();
+                return true;
+            }
+            return false;
+        });
 
         switchTab(0);
         refreshDashboard(false);
+    }
+
+    private void loadFromUrlBar() {
+        if (etUrl == null || webView == null) return;
+        String raw = etUrl.getText().toString().trim();
+        if (raw.isEmpty()) return;
+        String url = raw;
+        if (!url.startsWith("http://") && !url.startsWith("https://")) {
+            url = "https://" + url;
+        }
+        etUrl.clearFocus();
+        webView.loadUrl(url, buildClientHintHeaders());
     }
 
     private WebResourceResponse interceptMainFrame(String urlStr, WebResourceRequest request) throws Exception {
@@ -371,6 +409,7 @@ public class MainActivity extends Activity {
         if (tab == 1) {
             if (!webLoaded) {
                 webLoaded = true;
+                if (etUrl != null) etUrl.setText("https://pr.social/");
                 webView.loadUrl("https://pr.social/", buildClientHintHeaders());
             }
             webView.postDelayed(() -> injectBottomNavFix(webView), 200);
