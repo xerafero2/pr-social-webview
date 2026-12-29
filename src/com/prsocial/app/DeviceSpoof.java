@@ -80,7 +80,7 @@ public class DeviceSpoof {
         return sb.toString();
     }
 
-    private static String buildMainSpoof(DeviceProfile d, int seed, String chromeFull, int chromeMajor) {
+    public static String buildMainSpoof(DeviceProfile d, int seed, String chromeFull, int chromeMajor) {
         String ua = buildUa(d, chromeFull);
         String platformVersion = d.platformVersion();
         String workerSpoof = buildWorkerSpoof(d, chromeFull);
