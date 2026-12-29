@@ -209,6 +209,42 @@
                         android:focusable="true" />
                 </LinearLayout>
 
+                <!-- Akun Terhubung -->
+                <LinearLayout
+                    android:id="@+id/accountsCard"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:orientation="vertical"
+                    android:background="@drawable/bg_card"
+                    android:padding="16dp"
+                    android:visibility="gone">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Akun Terhubung"
+                        android:textSize="14sp"
+                        android:textStyle="bold"
+                        android:textColor="#0F172A" />
+
+                    <TextView
+                        android:id="@+id/tvAccountsSub"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:text=""
+                        android:textSize="12sp"
+                        android:textColor="#64748B" />
+
+                    <LinearLayout
+                        android:id="@+id/llAccountsList"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:orientation="vertical" />
+                </LinearLayout>
+
                 <!-- Info akun -->
                 <LinearLayout
                     android:id="@+id/infoCard"

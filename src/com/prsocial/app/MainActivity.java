@@ -5,6 +5,7 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.SharedPreferences;
 import android.graphics.Color;
+import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -24,6 +25,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.BufferedReader;
@@ -37,6 +39,7 @@ import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -49,9 +52,11 @@ public class MainActivity extends Activity {
     private WebView webView;
     private EditText etUrl;
     private TextView btnGoUrl;
-    private View dashboardScroll, webContainer, notLoggedCard, infoCard;
+    private View dashboardScroll, webContainer, notLoggedCard, infoCard, accountsCard;
     private TextView tvUsername, tvUserSub, tvBalance, tvBalanceIdr, tvBalanceSub, tvLastUpdate, btnRefreshBalance;
     private TextView tvInfoId, tvInfoEmail, tvInfoRef, tvInfoRole, tvInfoStatus, tvInfoCreated;
+    private TextView tvAccountsSub;
+    private LinearLayout llAccountsList;
     private TextView tvSpoofProfile, btnSelectProfile;
     private LinearLayout navDashboard, navWeb;
     private ImageView ivNavDashboard, ivNavWeb;
@@ -86,6 +91,7 @@ public class MainActivity extends Activity {
         webContainer = findViewById(R.id.webContainer);
         notLoggedCard = findViewById(R.id.notLoggedCard);
         infoCard = findViewById(R.id.infoCard);
+        accountsCard = findViewById(R.id.accountsCard);
 
         tvUsername = findViewById(R.id.tvUsername);
         tvUserSub = findViewById(R.id.tvUserSub);
@@ -101,6 +107,9 @@ public class MainActivity extends Activity {
         tvInfoRole = findViewById(R.id.tvInfoRole);
         tvInfoStatus = findViewById(R.id.tvInfoStatus);
         tvInfoCreated = findViewById(R.id.tvInfoCreated);
+
+        tvAccountsSub = findViewById(R.id.tvAccountsSub);
+        llAccountsList = findViewById(R.id.llAccountsList);
 
         tvSpoofProfile = findViewById(R.id.tvSpoofProfile);
         btnSelectProfile = findViewById(R.id.btnSelectProfile);
@@ -126,6 +135,10 @@ public class MainActivity extends Activity {
         CookieManager cm = CookieManager.getInstance();
         cm.setAcceptCookie(true);
         cm.setAcceptThirdPartyCookies(webView, true);
+
+        spoofIndex = getSavedProfileIndex();
+        if (spoofIndex < 0 || spoofIndex >= DeviceSpoof.size()) spoofIndex = 0;
+        spoofProfile = DeviceSpoof.get(spoofIndex);
 
         detectRealChromeVersion();
         spoofSeed = getInstallSeed() + spoofIndex * 97;
@@ -191,6 +204,16 @@ public class MainActivity extends Activity {
 
         switchTab(0);
         refreshDashboard(false);
+    }
+
+    private int getSavedProfileIndex() {
+        SharedPreferences sp = getSharedPreferences("prsocial", MODE_PRIVATE);
+        return sp.getInt("device_index", 0);
+    }
+
+    private void saveProfileIndex(int idx) {
+        SharedPreferences sp = getSharedPreferences("prsocial", MODE_PRIVATE);
+        sp.edit().putInt("device_index", idx).apply();
     }
 
     private void loadFromUrlBar() {
@@ -362,12 +385,13 @@ public class MainActivity extends Activity {
                 .setTitle("Pilih Perangkat")
                 .setSingleChoiceItems(items, spoofIndex, (dialog, which) -> {
                     spoofIndex = which;
+                    saveProfileIndex(spoofIndex);
                     spoofProfile = DeviceSpoof.get(spoofIndex);
                     spoofSeed = getInstallSeed() + spoofIndex * 97;
                     rebuildSpoofUa();
                     DeviceSpoof.inject(webView, spoofProfile, spoofSeed, realChromeFull, realChromeMajor);
                     updateSpoofLabel();
-                    Toast.makeText(this, "Profil: " + spoofProfile.label, Toast.LENGTH_SHORT).show();
+                    Toast.makeText(this, "Profil disimpan: " + spoofProfile.label, Toast.LENGTH_SHORT).show();
                     if (currentTab == 1 && webView.getUrl() != null) {
                         webView.reload();
                     }
@@ -603,6 +627,188 @@ public class MainActivity extends Activity {
                 if (conn != null) conn.disconnect();
             }
         }).start();
+
+        new Thread(() -> fetchConnectedAccounts(cookies, ua)).start();
+    }
+
+    private void fetchConnectedAccounts(String cookies, String ua) {
+        HttpURLConnection conn = null;
+        try {
+            URL url = new URL("https://pr.social/tasks");
+            conn = (HttpURLConnection) url.openConnection();
+            conn.setRequestMethod("GET");
+            conn.setConnectTimeout(15000);
+            conn.setReadTimeout(15000);
+            conn.setInstanceFollowRedirects(true);
+
+            conn.setRequestProperty("Cookie", cookies);
+            conn.setRequestProperty("User-Agent", ua);
+            conn.setRequestProperty("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8");
+            conn.setRequestProperty("Accept-Language", "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7");
+            conn.setRequestProperty("x-requested-with", "mark.via.gp");
+            conn.setRequestProperty("Sec-CH-UA-Platform", "\"Android\"");
+            conn.setRequestProperty("Sec-CH-UA-Mobile", "?1");
+            conn.setRequestProperty("Sec-CH-UA-Model", "\"" + spoofProfile.model + "\"");
+            conn.setRequestProperty("Sec-CH-UA-Platform-Version", "\"" + spoofProfile.platformVersion() + "\"");
+            conn.setRequestProperty("Sec-CH-UA", "\"Not)A;Brand\";v=\"24\", \"Chromium\";v=\"" + realChromeMajor + "\", \"Google Chrome\";v=\"" + realChromeMajor + "\"");
+            conn.setRequestProperty("Sec-CH-UA-Full-Version-List", "\"Not)A;Brand\";v=\"24.0.0.0\", \"Chromium\";v=\"" + realChromeFull + "\", \"Google Chrome\";v=\"" + realChromeFull + "\"");
+
+            if (conn.getResponseCode() != 200) return;
+
+            StringBuilder sb = new StringBuilder();
+            try (BufferedReader br = new BufferedReader(
+                    new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8))) {
+                String line;
+                while ((line = br.readLine()) != null) sb.append(line);
+            }
+
+            String html = sb.toString();
+            Matcher m = Pattern.compile("id=[\"']cab-data[\"'][^>]*>(.*?)</script>", Pattern.DOTALL)
+                    .matcher(html);
+            if (!m.find()) return;
+
+            JSONObject root = new JSONObject(m.group(1));
+            JSONObject page = root.optJSONObject("page");
+            if (page == null) return;
+
+            JSONArray accounts = page.optJSONArray("accounts");
+            JSONObject limits = page.optJSONObject("account_limits");
+
+            runOnUiThread(() -> renderAccounts(accounts, limits));
+        } catch (Exception ignored) {
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
+    }
+
+    private String prettyPlatform(String p) {
+        if (p == null) return "-";
+        String pl = p.toLowerCase(Locale.US);
+        if (pl.equals("twitter")) return "X (Twitter)";
+        if (pl.equals("tiktok")) return "TikTok";
+        if (pl.equals("youtube")) return "YouTube";
+        if (pl.equals("instagram")) return "Instagram";
+        if (pl.equals("facebook")) return "Facebook";
+        if (pl.equals("github")) return "GitHub";
+        if (pl.equals("discord")) return "Discord";
+        if (pl.equals("telegram")) return "Telegram";
+        if (pl.equals("linkedin")) return "LinkedIn";
+        if (pl.equals("snapchat")) return "Snapchat";
+        if (pl.equals("reddit")) return "Reddit";
+        if (pl.equals("threads")) return "Threads";
+        if (pl.equals("pinterest")) return "Pinterest";
+        if (pl.equals("soundcloud")) return "SoundCloud";
+        if (pl.equals("spotify")) return "Spotify";
+        if (pl.equals("vkontakte")) return "VK";
+        if (pl.equals("odnoklassniki")) return "OK";
+        if (pl.equals("bilibili")) return "Bilibili";
+        if (pl.equals("twitch")) return "Twitch";
+        if (pl.equals("quora")) return "Quora";
+        if (pl.equals("bluesky")) return "Bluesky";
+        if (pl.equals("lemon8")) return "Lemon8";
+        return pl.substring(0, 1).toUpperCase(Locale.US) + pl.substring(1);
+    }
+
+    private void renderAccounts(JSONArray accounts, JSONObject limits) {
+        if (llAccountsList == null || accountsCard == null) return;
+        llAccountsList.removeAllViews();
+        accountsCard.setVisibility(View.VISIBLE);
+
+        int count = accounts != null ? accounts.length() : 0;
+        StringBuilder sub = new StringBuilder();
+        sub.append(count).append(" akun terhubung");
+        if (limits != null && limits.length() > 0) {
+            sub.append(" • batas: ");
+            Iterator<String> it = limits.keys();
+            boolean first = true;
+            while (it.hasNext()) {
+                String k = it.next();
+                int lim = limits.optInt(k, 0);
+                if (!first) sub.append(", ");
+                sub.append(prettyPlatform(k)).append(" ").append(lim);
+                first = false;
+            }
+        }
+        tvAccountsSub.setText(sub.toString());
+
+        if (count == 0) {
+            TextView empty = new TextView(this);
+            empty.setText("Belum ada akun media sosial yang terhubung.");
+            empty.setTextSize(12f);
+            empty.setTextColor(Color.parseColor("#64748B"));
+            empty.setPadding(0, dp(8), 0, 0);
+            llAccountsList.addView(empty);
+            return;
+        }
+
+        for (int i = 0; i < accounts.length(); i++) {
+            JSONObject a = accounts.optJSONObject(i);
+            if (a == null) continue;
+            String platform = prettyPlatform(a.optString("platform", "-"));
+            String username = a.optString("username", "-");
+            String state = a.optString("state", "-");
+            boolean current = a.optBoolean("current", false);
+
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setPadding(0, dp(8), 0, dp(8));
+            row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+
+            LinearLayout texts = new LinearLayout(this);
+            texts.setOrientation(LinearLayout.VERTICAL);
+            LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
+                    0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+            texts.setLayoutParams(tlp);
+
+            TextView tvName = new TextView(this);
+            tvName.setText(platform + (current ? " (Utama)" : ""));
+            tvName.setTextSize(13f);
+            tvName.setTypeface(Typeface.DEFAULT_BOLD);
+            tvName.setTextColor(Color.parseColor("#0F172A"));
+            texts.addView(tvName);
+
+            TextView tvUser = new TextView(this);
+            tvUser.setText("@" + username);
+            tvUser.setTextSize(12f);
+            tvUser.setTextColor(Color.parseColor("#64748B"));
+            texts.addView(tvUser);
+
+            row.addView(texts);
+
+            TextView tvState = new TextView(this);
+            String stateLabel;
+            if (state.equalsIgnoreCase("ok")) stateLabel = "Aktif";
+            else if (state.equalsIgnoreCase("banned")) stateLabel = "Diblokir";
+            else if (state.equalsIgnoreCase("error")) stateLabel = "Error";
+            else stateLabel = state;
+            tvState.setText(stateLabel);
+            tvState.setTextSize(11f);
+            tvState.setTypeface(Typeface.DEFAULT_BOLD);
+            int bgColor = state.equalsIgnoreCase("ok")
+                    ? Color.parseColor("#DCFCE7")
+                    : Color.parseColor("#FEE2E2");
+            int fgColor = state.equalsIgnoreCase("ok")
+                    ? Color.parseColor("#166534")
+                    : Color.parseColor("#991B1B");
+            tvState.setBackgroundColor(bgColor);
+            tvState.setTextColor(fgColor);
+            tvState.setPadding(dp(8), dp(4), dp(8), dp(4));
+            row.addView(tvState);
+
+            llAccountsList.addView(row);
+
+            if (i < accounts.length() - 1) {
+                View divider = new View(this);
+                divider.setLayoutParams(new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT, dp(1)));
+                divider.setBackgroundColor(Color.parseColor("#E2E8F0"));
+                llAccountsList.addView(divider);
+            }
+        }
+    }
+
+    private int dp(int v) {
+        return Math.round(v * getResources().getDisplayMetrics().density);
     }
 
     private String localizeStatus(String status) {
@@ -679,6 +885,7 @@ public class MainActivity extends Activity {
         tvLastUpdate.setText("");
         notLoggedCard.setVisibility(View.VISIBLE);
         infoCard.setVisibility(View.GONE);
+        accountsCard.setVisibility(View.GONE);
         btnRefreshBalance.setText("Refresh");
         updateIdrDisplay();
         if (manual) Toast.makeText(this, "Anda belum login. Silakan login di tab PR.Social.", Toast.LENGTH_SHORT).show();
