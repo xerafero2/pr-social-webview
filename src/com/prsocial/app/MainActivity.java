@@ -47,7 +47,7 @@ public class MainActivity extends Activity {
     private View dashboardScroll, webContainer, notLoggedCard, infoCard;
     private TextView tvUsername, tvUserSub, tvBalance, tvBalanceSub, tvLastUpdate, btnRefreshBalance;
     private TextView tvInfoId, tvInfoEmail, tvInfoRef, tvInfoRole, tvInfoStatus, tvInfoCreated;
-    private TextView tvSpoofProfile, btnSelectProfile, btnTestFingerprint;
+    private TextView tvSpoofProfile, btnSelectProfile;
     private LinearLayout navDashboard, navWeb;
     private ImageView ivNavDashboard, ivNavWeb;
     private TextView navDashboardLabel, navWebLabel;
@@ -95,7 +95,6 @@ public class MainActivity extends Activity {
 
         tvSpoofProfile = findViewById(R.id.tvSpoofProfile);
         btnSelectProfile = findViewById(R.id.btnSelectProfile);
-        btnTestFingerprint = findViewById(R.id.btnTestFingerprint);
 
         navDashboard = findViewById(R.id.navDashboard);
         navWeb = findViewById(R.id.navWeb);
@@ -159,7 +158,6 @@ public class MainActivity extends Activity {
         findViewById(R.id.btnOpenWeb).setOnClickListener(v -> switchTab(1));
 
         btnSelectProfile.setOnClickListener(v -> showSelectProfileDialog());
-        btnTestFingerprint.setOnClickListener(v -> showTestSiteDialog());
 
         switchTab(0);
         refreshDashboard(false);
@@ -319,7 +317,7 @@ public class MainActivity extends Activity {
             items[i] = d.label + " — Android " + d.android + " (" + d.screenW + "x" + d.screenH + ")";
         }
         new AlertDialog.Builder(this)
-                .setTitle("Pilih Device Profile")
+                .setTitle("Pilih Perangkat")
                 .setSingleChoiceItems(items, spoofIndex, (dialog, which) -> {
                     spoofIndex = which;
                     spoofProfile = DeviceSpoof.get(spoofIndex);
@@ -335,39 +333,6 @@ public class MainActivity extends Activity {
                 })
                 .setNegativeButton("Tutup", null)
                 .show();
-    }
-
-    private void showTestSiteDialog() {
-        final String[] sites = new String[]{
-            "BrowserLeaks — Canvas",
-            "BrowserLeaks — WebGL",
-            "AmiUnique — Fingerprint",
-            "CreepJS — Detection",
-            "PR.Social — Beranda"
-        };
-        new AlertDialog.Builder(this)
-                .setTitle("Cek Fingerprint (" + spoofProfile.label + ")")
-                .setItems(sites, (dialog, which) -> {
-                    String url;
-                    switch (which) {
-                        case 0: url = "https://browserleaks.com/canvas"; break;
-                        case 1: url = "https://browserleaks.com/webgl"; break;
-                        case 2: url = "https://amiunique.org/fingerprint"; break;
-                        case 3: url = "https://creepjs.org"; break;
-                        default: url = "https://pr.social/"; break;
-                    }
-                    openTestUrl(url);
-                })
-                .setNegativeButton("Batal", null)
-                .show();
-    }
-
-    private void openTestUrl(String url) {
-        currentTab = 1;
-        dashboardScroll.setVisibility(View.GONE);
-        webContainer.setVisibility(View.VISIBLE);
-        updateNavColors();
-        webView.loadUrl(url, buildClientHintHeaders());
     }
 
     private Map<String, String> buildClientHintHeaders() {

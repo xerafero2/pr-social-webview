@@ -362,7 +362,7 @@
                     </LinearLayout>
                 </LinearLayout>
 
-                <!-- Spoof Test Card -->
+                <!-- Profil Perangkat -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -374,7 +374,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Spoofing Fingerprint (Sementara)"
+                        android:text="Profil Perangkat"
                         android:textSize="14sp"
                         android:textStyle="bold"
                         android:textColor="#0F172A" />
@@ -388,44 +388,20 @@
                         android:textSize="12sp"
                         android:textColor="#64748B" />
 
-                    <LinearLayout
+                    <TextView
+                        android:id="@+id/btnSelectProfile"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="10dp"
-                        android:orientation="horizontal">
-
-                        <TextView
-                            android:id="@+id/btnSelectProfile"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:layout_marginEnd="6dp"
-                            android:gravity="center"
-                            android:padding="10dp"
-                            android:text="Pilih Device"
-                            android:textSize="12sp"
-                            android:textStyle="bold"
-                            android:textColor="#FFFFFF"
-                            android:background="@drawable/bg_btn_primary"
-                            android:clickable="true"
-                            android:focusable="true" />
-
-                        <TextView
-                            android:id="@+id/btnTestFingerprint"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:layout_marginStart="6dp"
-                            android:gravity="center"
-                            android:padding="10dp"
-                            android:text="Cek Fingerprint"
-                            android:textSize="12sp"
-                            android:textStyle="bold"
-                            android:textColor="#FFFFFF"
-                            android:background="@drawable/bg_btn_primary"
-                            android:clickable="true"
-                            android:focusable="true" />
-                    </LinearLayout>
+                        android:layout_marginTop="12dp"
+                        android:gravity="center"
+                        android:padding="10dp"
+                        android:text="Pilih Perangkat"
+                        android:textSize="13sp"
+                        android:textStyle="bold"
+                        android:textColor="#FFFFFF"
+                        android:background="@drawable/bg_btn_primary"
+                        android:clickable="true"
+                        android:focusable="true" />
                 </LinearLayout>
             </LinearLayout>
         </ScrollView>
