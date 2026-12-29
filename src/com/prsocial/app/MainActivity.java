@@ -50,7 +50,7 @@ public class MainActivity extends Activity {
     private EditText etUrl;
     private TextView btnGoUrl;
     private View dashboardScroll, webContainer, notLoggedCard, infoCard;
-    private TextView tvUsername, tvUserSub, tvBalance, tvBalanceSub, tvLastUpdate, btnRefreshBalance;
+    private TextView tvUsername, tvUserSub, tvBalance, tvBalanceIdr, tvBalanceSub, tvLastUpdate, btnRefreshBalance;
     private TextView tvInfoId, tvInfoEmail, tvInfoRef, tvInfoRole, tvInfoStatus, tvInfoCreated;
     private TextView tvSpoofProfile, btnSelectProfile;
     private LinearLayout navDashboard, navWeb;
@@ -62,6 +62,9 @@ public class MainActivity extends Activity {
     private boolean isFetching = false;
     private boolean manualFetch = false;
     private boolean loggedIn = false;
+
+    private double usdIdrRate = 0;
+    private double currentBalanceUsd = 0;
 
     private int spoofIndex = 0;
     private int spoofSeed = 1337;
@@ -87,6 +90,7 @@ public class MainActivity extends Activity {
         tvUsername = findViewById(R.id.tvUsername);
         tvUserSub = findViewById(R.id.tvUserSub);
         tvBalance = findViewById(R.id.tvBalance);
+        tvBalanceIdr = findViewById(R.id.tvBalanceIdr);
         tvBalanceSub = findViewById(R.id.tvBalanceSub);
         tvLastUpdate = findViewById(R.id.tvLastUpdate);
         btnRefreshBalance = findViewById(R.id.btnRefreshBalance);
@@ -522,6 +526,19 @@ public class MainActivity extends Activity {
         return getCookies().contains("token=");
     }
 
+    private void updateIdrDisplay() {
+        if (tvBalanceIdr == null) return;
+        if (currentBalanceUsd <= 0 || usdIdrRate <= 0) {
+            tvBalanceIdr.setVisibility(View.GONE);
+            return;
+        }
+        double idr = currentBalanceUsd * usdIdrRate;
+        String idrStr = String.format(Locale.US, "%,.0f", idr).replace(',', '.');
+        String rateStr = String.format(Locale.US, "%,.0f", usdIdrRate).replace(',', '.');
+        tvBalanceIdr.setVisibility(View.VISIBLE);
+        tvBalanceIdr.setText("≈ Rp" + idrStr + "  •  1 USD = Rp" + rateStr);
+    }
+
     private void refreshDashboard(boolean manual) {
         manualFetch = manual;
         if (!hasTokenCookie()) { showNotLogged(manual); return; }
@@ -531,6 +548,15 @@ public class MainActivity extends Activity {
 
         final String cookies = getCookies();
         final String ua = spoofUa;
+        final boolean forceRate = manual;
+
+        new Thread(() -> {
+            double r = RateHelper.fetchUsdIdr(MainActivity.this, forceRate);
+            if (r > 0) {
+                usdIdrRate = r;
+                runOnUiThread(() -> updateIdrDisplay());
+            }
+        }).start();
 
         new Thread(() -> {
             HttpURLConnection conn = null;
@@ -616,6 +642,7 @@ public class MainActivity extends Activity {
 
             runOnUiThread(() -> {
                 loggedIn = true;
+                currentBalanceUsd = balance;
                 tvUsername.setText(username);
                 tvUserSub.setText((verified ? "Terverifikasi" : "Belum verifikasi") + " • " + status + (trusted ? " • Terpercaya" : ""));
                 tvBalance.setText(String.format(Locale.US, "$%.4f", balance));
@@ -630,6 +657,7 @@ public class MainActivity extends Activity {
                 notLoggedCard.setVisibility(View.GONE);
                 infoCard.setVisibility(View.VISIBLE);
                 btnRefreshBalance.setText("Refresh");
+                updateIdrDisplay();
                 isFetching = false;
                 manualFetch = false;
                 if (manual) Toast.makeText(MainActivity.this, "Saldo diperbarui", Toast.LENGTH_SHORT).show();
@@ -643,6 +671,7 @@ public class MainActivity extends Activity {
         loggedIn = false;
         isFetching = false;
         manualFetch = false;
+        currentBalanceUsd = 0;
         tvUsername.setText("Belum Login");
         tvUserSub.setText("Masuk melalui tab PR.Social");
         tvBalance.setText("$0.0000");
@@ -651,6 +680,7 @@ public class MainActivity extends Activity {
         notLoggedCard.setVisibility(View.VISIBLE);
         infoCard.setVisibility(View.GONE);
         btnRefreshBalance.setText("Refresh");
+        updateIdrDisplay();
         if (manual) Toast.makeText(this, "Anda belum login. Silakan login di tab PR.Social.", Toast.LENGTH_SHORT).show();
     }
 
