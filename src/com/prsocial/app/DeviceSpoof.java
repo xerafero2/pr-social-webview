@@ -89,8 +89,8 @@ public class DeviceSpoof {
 
         StringBuilder sb = new StringBuilder();
         sb.append("(function(){");
-        sb.append("if(window.__spoofReady)return;window.__spoofReady=true;");
         sb.append("var SEED=").append(seed).append(";");
+        sb.append("window.__spoofSeed=SEED;");
         sb.append("function rnd(i){var x=Math.sin(SEED+i)*10000;return x-Math.floor(x);}");
         sb.append("function mask(fn,name){try{fn.toString=function(){return 'function '+name+'() { [native code] }';};}catch(e){}}");
         sb.append("function def(o,k,v){try{Object.defineProperty(o,k,{get:function(){return v;},configurable:true});}catch(e){}}");
@@ -109,7 +109,7 @@ public class DeviceSpoof {
         String appVer = ua.startsWith("Mozilla/") ? ua.substring(8) : ua;
         sb.append("def(nav,'appVersion',").append(JSONObject.quote(appVer)).append(");");
 
-        // userAgentData sinkron dengan profile + chrome version asli
+        // userAgentData
         sb.append("try{");
         sb.append("var uadBrands=[{brand:'Not)A;Brand',version:'24'},{brand:'Chromium',version:'").append(chromeMajor).append("'},{brand:'Google Chrome',version:'").append(chromeMajor).append("'}];");
         sb.append("var uad={brands:uadBrands,mobile:true,platform:'Android'};");
@@ -144,7 +144,7 @@ public class DeviceSpoof {
         sb.append("Intl.DateTimeFormat.prototype.resolvedOptions=function(){var r=oTZ.apply(this,arguments);r.locale='id-ID';r.timeZone='Asia/Jakarta';r.calendar='gregory';r.numberingSystem='latn';return r;};");
         sb.append("mask(Intl.DateTimeFormat.prototype.resolvedOptions,'resolvedOptions');}catch(e){}");
 
-        // WebGL lengkap
+        // WebGL
         sb.append("function hookGL(proto){");
         sb.append("if(!proto)return;");
         sb.append("var oGet=proto.getParameter;");
@@ -169,17 +169,93 @@ public class DeviceSpoof {
         sb.append("try{hookGL(window.WebGLRenderingContext&&WebGLRenderingContext.prototype);}catch(e){}");
         sb.append("try{hookGL(window.WebGL2RenderingContext&&WebGL2RenderingContext.prototype);}catch(e){}");
 
-        // Canvas deterministik
-        sb.append("try{");
-        sb.append("var cGet=CanvasRenderingContext2D.prototype.getImageData;");
-        sb.append("CanvasRenderingContext2D.prototype.getImageData=function(){");
-        sb.append("var img=cGet.apply(this,arguments);");
-        sb.append("if(img&&img.data&&img.data.length>4){var n=Math.floor(rnd(1)*3);img.data[0]=(img.data[0]+n)%256;img.data[1]=(img.data[1]+n)%256;}");
-        sb.append("return img;};mask(CanvasRenderingContext2D.prototype.getImageData,'getImageData');");
-        sb.append("var cTo=HTMLCanvasElement.prototype.toDataURL;");
-        sb.append("HTMLCanvasElement.prototype.toDataURL=function(){try{var ctx=this.getContext('2d');if(ctx){var img=ctx.getImageData(0,0,1,1);img.data[0]=(img.data[0]+Math.floor(rnd(2)*2))%256;ctx.putImageData(img,0,0);}}catch(e){}return cTo.apply(this,arguments);};");
-        sb.append("mask(HTMLCanvasElement.prototype.toDataURL,'toDataURL');");
-        sb.append("}catch(e){}");
+        // Canvas deterministik (fix alpha=0 & hook toBlob/Offscreen)
+        sb.append("function applyNoise(img, seed){");
+        sb.append("  if(!img||!img.data||img.data.length<4)return;");
+        sb.append("  var d=img.data;var s=((seed||1337)%100000)*0.001;var any=false;");
+        sb.append("  for(var i=0;i<d.length;i+=4){");
+        sb.append("    var p=i>>2;");
+        sb.append("    if(d[i+3]===0)continue;");
+        sb.append("    var x=Math.sin(s+p*12.9898+78.233)*43758.5453;");
+        sb.append("    var n=x-Math.floor(x);var delta=n>0.5?1:-1;");
+        sb.append("    if(p%2===0){d[i]=Math.max(0,Math.min(255,d[i]+delta));any=true;}");
+        sb.append("    if(p%3===0){d[i+1]=Math.max(0,Math.min(255,d[i+1]+delta));}");
+        sb.append("    if(p%5===0){d[i+2]=Math.max(0,Math.min(255,d[i+2]+delta));}");
+        sb.append("  }");
+        sb.append("  if(!any&&d.length>=4){var v=((seed||1337)%251)+1;d[0]=(d[0]+v)%256;}");
+        sb.append("}");
+        sb.append("if(!window.__prCanvasHooked){");
+        sb.append("  window.__prCanvasHooked=true;");
+        sb.append("  var proto2d=window.CanvasRenderingContext2D&&CanvasRenderingContext2D.prototype;");
+        sb.append("  var origGet2d=proto2d&&proto2d.getImageData;");
+        sb.append("  var origPut2d=proto2d&&proto2d.putImageData;");
+        sb.append("  if(proto2d&&origGet2d){");
+        sb.append("    proto2d.getImageData=function(){");
+        sb.append("      var img=origGet2d.apply(this,arguments);");
+        sb.append("      applyNoise(img,window.__spoofSeed);");
+        sb.append("      return img;");
+        sb.append("    };");
+        sb.append("    mask(proto2d.getImageData,'getImageData');");
+        sb.append("  }");
+        sb.append("  if(proto2d&&origPut2d){mask(origPut2d,'putImageData');}");
+        sb.append("  var origToData=HTMLCanvasElement.prototype.toDataURL;");
+        sb.append("  HTMLCanvasElement.prototype.toDataURL=function(){");
+        sb.append("    try{");
+        sb.append("      var w=this.width,h=this.height;");
+        sb.append("      if(!w||!h||!origGet2d||!origPut2d)return origToData.apply(this,arguments);");
+        sb.append("      var tmp=document.createElement('canvas');tmp.width=w;tmp.height=h;");
+        sb.append("      var tctx=tmp.getContext('2d');tctx.drawImage(this,0,0);");
+        sb.append("      var img=origGet2d.call(tctx,0,0,w,h);");
+        sb.append("      applyNoise(img,window.__spoofSeed);");
+        sb.append("      origPut2d.call(tctx,img,0,0);");
+        sb.append("      return origToData.apply(tmp,arguments);");
+        sb.append("    }catch(e){return origToData.apply(this,arguments);}");
+        sb.append("  };");
+        sb.append("  mask(HTMLCanvasElement.prototype.toDataURL,'toDataURL');");
+        sb.append("  var origToBlob=HTMLCanvasElement.prototype.toBlob;");
+        sb.append("  if(origToBlob){");
+        sb.append("    HTMLCanvasElement.prototype.toBlob=function(){");
+        sb.append("      try{");
+        sb.append("        var w=this.width,h=this.height;");
+        sb.append("        if(!w||!h||!origGet2d||!origPut2d)return origToBlob.apply(this,arguments);");
+        sb.append("        var tmp=document.createElement('canvas');tmp.width=w;tmp.height=h;");
+        sb.append("        var tctx=tmp.getContext('2d');tctx.drawImage(this,0,0);");
+        sb.append("        var img=origGet2d.call(tctx,0,0,w,h);");
+        sb.append("        applyNoise(img,window.__spoofSeed);");
+        sb.append("        origPut2d.call(tctx,img,0,0);");
+        sb.append("        return origToBlob.apply(tmp,arguments);");
+        sb.append("      }catch(e){return origToBlob.apply(this,arguments);}");
+        sb.append("    };");
+        sb.append("    mask(HTMLCanvasElement.prototype.toBlob,'toBlob');");
+        sb.append("  }");
+        sb.append("  if(window.OffscreenCanvasRenderingContext2D){");
+        sb.append("    var op=OffscreenCanvasRenderingContext2D.prototype;");
+        sb.append("    var oOffGet=op.getImageData;");
+        sb.append("    if(oOffGet){");
+        sb.append("      op.getImageData=function(){");
+        sb.append("        var img=oOffGet.apply(this,arguments);");
+        sb.append("        applyNoise(img,window.__spoofSeed);");
+        sb.append("        return img;");
+        sb.append("      };");
+        sb.append("      mask(op.getImageData,'getImageData');");
+        sb.append("    }");
+        sb.append("    if(window.OffscreenCanvas&&OffscreenCanvas.prototype.convertToBlob){");
+        sb.append("      var oConv=OffscreenCanvas.prototype.convertToBlob;");
+        sb.append("      OffscreenCanvas.prototype.convertToBlob=function(){");
+        sb.append("        try{");
+        sb.append("          var w=this.width,h=this.height;");
+        sb.append("          var tmp=new OffscreenCanvas(w,h);var tctx=tmp.getContext('2d');");
+        sb.append("          tctx.drawImage(this,0,0);");
+        sb.append("          var img=oOffGet.call(tctx,0,0,w,h);");
+        sb.append("          applyNoise(img,window.__spoofSeed);");
+        sb.append("          tctx.putImageData(img,0,0);");
+        sb.append("          return oConv.apply(tmp,arguments);");
+        sb.append("        }catch(e){return oConv.apply(this,arguments);}");
+        sb.append("      };");
+        sb.append("      mask(OffscreenCanvas.prototype.convertToBlob,'convertToBlob');");
+        sb.append("    }");
+        sb.append("  }");
+        sb.append("}");
 
         // Audio
         sb.append("try{");
@@ -202,19 +278,22 @@ public class DeviceSpoof {
         // WebRTC block
         sb.append("try{window.RTCPeerConnection=undefined;window.webkitRTCPeerConnection=undefined;window.RTCDataChannel=undefined;}catch(e){}");
 
-        // Worker wrapper — supaya navigator di dalam Worker juga ter-spoof
+        // Worker wrapper
         sb.append("try{");
-        sb.append("var __wSpoof=").append(JSONObject.quote(workerSpoof)).append(";");
-        sb.append("var __OrigW=window.Worker;");
-        sb.append("window.Worker=function(url,opts){");
-        sb.append("try{");
-        sb.append("var abs=new URL(url,location.href).href;");
-        sb.append("var code=__wSpoof+'\\n;try{importScripts('+JSON.stringify(abs)+');}catch(e){}';");
-        sb.append("var blob=new Blob([code],{type:'application/javascript'});");
-        sb.append("return new __OrigW(URL.createObjectURL(blob),opts);");
-        sb.append("}catch(e){return new __OrigW(url,opts);}");
-        sb.append("};");
-        sb.append("mask(window.Worker,'Worker');");
+        sb.append("if(!window.__prWorkerHooked){");
+        sb.append("  window.__prWorkerHooked=true;");
+        sb.append("  var __wSpoof=").append(JSONObject.quote(workerSpoof)).append(";");
+        sb.append("  var __OrigW=window.Worker;");
+        sb.append("  window.Worker=function(url,opts){");
+        sb.append("    try{");
+        sb.append("      var abs=new URL(url,location.href).href;");
+        sb.append("      var code=__wSpoof+'\\n;try{importScripts('+JSON.stringify(abs)+');}catch(e){}';");
+        sb.append("      var blob=new Blob([code],{type:'application/javascript'});");
+        sb.append("      return new __OrigW(URL.createObjectURL(blob),opts);");
+        sb.append("    }catch(e){return new __OrigW(url,opts);}");
+        sb.append("  };");
+        sb.append("  mask(window.Worker,'Worker');");
+        sb.append("}");
         sb.append("}catch(e){}");
 
         sb.append("})();");
