@@ -575,6 +575,15 @@ public class MainActivity extends Activity {
         }).start();
     }
 
+    private String localizeStatus(String status) {
+        if (status == null) return "-";
+        if (status.equalsIgnoreCase("active")) return "Aktif";
+        if (status.equalsIgnoreCase("banned")) return "Diblokir";
+        if (status.equalsIgnoreCase("suspended")) return "Ditangguhkan";
+        if (status.equalsIgnoreCase("pending")) return "Menunggu";
+        return status;
+    }
+
     private void handleBalanceJson(String body, boolean manual) {
         try {
             JSONObject json = new JSONObject(body);
@@ -591,7 +600,7 @@ public class MainActivity extends Activity {
             final double balance = user.optDouble("balance", 0.0);
             final boolean verified = user.optBoolean("email_verified", false);
             final boolean trusted = user.optBoolean("trusted", false);
-            final String status = user.optString("status", "-");
+            final String status = localizeStatus(user.optString("status", "-"));
             final int userId = user.optInt("id", 0);
             final String email = user.optString("email", "-");
             final String refCode = user.optString("ref_code", "-");
