@@ -3,6 +3,7 @@ package com.prsocial.app;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.os.Build;
 import android.os.Bundle;
@@ -29,6 +30,7 @@ import java.util.Date;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Random;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -108,6 +110,7 @@ public class MainActivity extends Activity {
         cm.setAcceptThirdPartyCookies(webView, true);
 
         detectRealChromeVersion();
+        spoofSeed = getInstallSeed() + spoofIndex * 97;
         rebuildSpoofUa();
         updateSpoofLabel();
 
@@ -142,6 +145,16 @@ public class MainActivity extends Activity {
 
         switchTab(0);
         refreshDashboard(false);
+    }
+
+    private int getInstallSeed() {
+        SharedPreferences sp = getSharedPreferences("prsocial", MODE_PRIVATE);
+        int v = sp.getInt("install_seed", 0);
+        if (v == 0) {
+            v = 1000 + new Random().nextInt(800000);
+            sp.edit().putInt("install_seed", v).apply();
+        }
+        return v;
     }
 
     private void detectRealChromeVersion() {
@@ -179,7 +192,7 @@ public class MainActivity extends Activity {
                 .setSingleChoiceItems(items, spoofIndex, (dialog, which) -> {
                     spoofIndex = which;
                     spoofProfile = DeviceSpoof.get(spoofIndex);
-                    spoofSeed = 1337 + spoofIndex * 97;
+                    spoofSeed = getInstallSeed() + spoofIndex * 97;
                     rebuildSpoofUa();
                     DeviceSpoof.inject(webView, spoofProfile, spoofSeed, realChromeFull, realChromeMajor);
                     updateSpoofLabel();

@@ -89,13 +89,13 @@ public class DeviceSpoof {
 
         StringBuilder sb = new StringBuilder();
         sb.append("(function(){");
+        sb.append("if(window.__spoofReady)return;window.__spoofReady=true;");
         sb.append("var SEED=").append(seed).append(";");
         sb.append("window.__spoofSeed=SEED;");
         sb.append("function rnd(i){var x=Math.sin(SEED+i)*10000;return x-Math.floor(x);}");
         sb.append("function mask(fn,name){try{fn.toString=function(){return 'function '+name+'() { [native code] }';};}catch(e){}}");
         sb.append("function def(o,k,v){try{Object.defineProperty(o,k,{get:function(){return v;},configurable:true});}catch(e){}}");
 
-        // navigator
         sb.append("var nav=window.navigator;");
         sb.append("def(nav,'platform','Linux armv8l');");
         sb.append("def(nav,'vendor','Google Inc.');");
@@ -109,7 +109,6 @@ public class DeviceSpoof {
         String appVer = ua.startsWith("Mozilla/") ? ua.substring(8) : ua;
         sb.append("def(nav,'appVersion',").append(JSONObject.quote(appVer)).append(");");
 
-        // userAgentData
         sb.append("try{");
         sb.append("var uadBrands=[{brand:'Not)A;Brand',version:'24'},{brand:'Chromium',version:'").append(chromeMajor).append("'},{brand:'Google Chrome',version:'").append(chromeMajor).append("'}];");
         sb.append("var uad={brands:uadBrands,mobile:true,platform:'Android'};");
@@ -126,7 +125,6 @@ public class DeviceSpoof {
         sb.append("def(nav,'userAgentData',uad);");
         sb.append("}catch(e){}");
 
-        // screen
         sb.append("var scr=window.screen;");
         sb.append("def(scr,'width',").append(d.screenW).append(");");
         sb.append("def(scr,'height',").append(d.screenH).append(");");
@@ -138,13 +136,11 @@ public class DeviceSpoof {
         sb.append("def(window,'outerWidth',").append(d.screenW).append(");");
         sb.append("def(window,'outerHeight',").append(d.screenH).append(");");
 
-        // timezone & locale
         sb.append("Date.prototype.getTimezoneOffset=function(){return -420;};mask(Date.prototype.getTimezoneOffset,'getTimezoneOffset');");
         sb.append("try{var oTZ=Intl.DateTimeFormat.prototype.resolvedOptions;");
         sb.append("Intl.DateTimeFormat.prototype.resolvedOptions=function(){var r=oTZ.apply(this,arguments);r.locale='id-ID';r.timeZone='Asia/Jakarta';r.calendar='gregory';r.numberingSystem='latn';return r;};");
         sb.append("mask(Intl.DateTimeFormat.prototype.resolvedOptions,'resolvedOptions');}catch(e){}");
 
-        // WebGL
         sb.append("function hookGL(proto){");
         sb.append("if(!proto)return;");
         sb.append("var oGet=proto.getParameter;");
@@ -169,7 +165,6 @@ public class DeviceSpoof {
         sb.append("try{hookGL(window.WebGLRenderingContext&&WebGLRenderingContext.prototype);}catch(e){}");
         sb.append("try{hookGL(window.WebGL2RenderingContext&&WebGL2RenderingContext.prototype);}catch(e){}");
 
-        // Canvas deterministik (fix alpha=0 & hook toBlob/Offscreen)
         sb.append("function applyNoise(img, seed){");
         sb.append("  if(!img||!img.data||img.data.length<4)return;");
         sb.append("  var d=img.data;var s=((seed||1337)%100000)*0.001;var any=false;");
@@ -257,7 +252,6 @@ public class DeviceSpoof {
         sb.append("  }");
         sb.append("}");
 
-        // Audio
         sb.append("try{");
         sb.append("var aGet=AudioBuffer.prototype.getChannelData;");
         sb.append("AudioBuffer.prototype.getChannelData=function(){");
@@ -266,19 +260,15 @@ public class DeviceSpoof {
         sb.append("return arr;};mask(AudioBuffer.prototype.getChannelData,'getChannelData');");
         sb.append("}catch(e){}");
 
-        // Fonts, MediaDevices, Permissions
         sb.append("try{var fCheck=document.fonts.check.bind(document.fonts);document.fonts.check=function(f,t){if(/roboto|noto/i.test(f))return true;return fCheck(f,t);};}catch(e){}");
         sb.append("try{var oEnum=navigator.mediaDevices.enumerateDevices.bind(navigator.mediaDevices);navigator.mediaDevices.enumerateDevices=function(){return oEnum().then(function(list){return list.map(function(d,i){return {deviceId:'dev'+i,kind:d.kind,label:d.kind+' '+(i+1),groupId:'grp'+i};});});};}catch(e){}");
         sb.append("try{var oPerm=navigator.permissions.query.bind(navigator.permissions);navigator.permissions.query=function(p){if(p&&p.name==='notifications')return Promise.resolve({state:'default'});return oPerm(p);};}catch(e){}");
 
-        // Battery & connection
         sb.append("try{nav.getBattery=function(){return Promise.resolve({charging:true,chargingTime:0,dischargingTime:Infinity,level:0.85+Math.floor(rnd(3)*10)/100});};mask(nav.getBattery,'getBattery');}catch(e){}");
         sb.append("try{def(nav,'connection',{effectiveType:'4g',rtt:50,downlink:10,saveData:false});}catch(e){}");
 
-        // WebRTC block
         sb.append("try{window.RTCPeerConnection=undefined;window.webkitRTCPeerConnection=undefined;window.RTCDataChannel=undefined;}catch(e){}");
 
-        // Worker wrapper
         sb.append("try{");
         sb.append("if(!window.__prWorkerHooked){");
         sb.append("  window.__prWorkerHooked=true;");
