@@ -58,6 +58,7 @@ import java.util.regex.Pattern;
 public class MainActivity extends Activity {
 
     private WebView webView;
+    private ConnectivityManager.NetworkCallback networkCallback;
     private EditText etUrl;
     private TextView btnGoUrl;
     private View dashboardScroll, webContainer, notLoggedCard, infoCard, accountsCard;
@@ -216,6 +217,7 @@ public class MainActivity extends Activity {
             return false;
         });
 
+        registerNetworkMonitor();
         switchTab(0);
         refreshDashboard(false);
     }
@@ -980,6 +982,40 @@ public class MainActivity extends Activity {
             Toast.makeText(this, "Gagal memuat: " + msg, Toast.LENGTH_LONG).show();
             if (!loggedIn) tvBalanceSub.setText(msg);
         }
+    }
+
+
+    private void registerNetworkMonitor() {
+        try {
+            ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (cm == null) return;
+            networkCallback = new ConnectivityManager.NetworkCallback() {
+                @Override
+                public void onAvailable(Network network) {
+                    runOnUiThread(() -> { if (currentTab == 0) refreshDashboard(false); });
+                }
+                @Override
+                public void onLost(Network network) {
+                    runOnUiThread(() -> {
+                        if (currentTab == 0 && !isNetworkAvailable()) showNetworkError(false);
+                    });
+                }
+            };
+            if (Build.VERSION.SDK_INT >= 24) {
+                cm.registerDefaultNetworkCallback(networkCallback);
+            }
+        } catch (Exception ignored) {}
+    }
+
+    @Override
+    protected void onDestroy() {
+        try {
+            if (networkCallback != null) {
+                ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+                if (cm != null) cm.unregisterNetworkCallback(networkCallback);
+            }
+        } catch (Exception ignored) {}
+        super.onDestroy();
     }
 
     @Override
