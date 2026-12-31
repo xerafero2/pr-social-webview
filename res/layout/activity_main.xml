@@ -4,7 +4,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:background="#F4F6FB">
+    android:background="#F8FAFC">
 
     <FrameLayout
         android:layout_width="match_parent"
@@ -27,7 +27,7 @@
                 android:paddingLeft="16dp"
                 android:paddingRight="16dp"
                 android:paddingTop="16dp"
-                android:paddingBottom="16dp">
+                android:paddingBottom="24dp">
 
                 <!-- Header -->
                 <LinearLayout
@@ -40,8 +40,8 @@
 
                     <ImageView
                         android:id="@+id/ivAvatar"
-                        android:layout_width="48dp"
-                        android:layout_height="48dp"
+                        android:layout_width="46dp"
+                        android:layout_height="46dp"
                         android:background="@drawable/bg_circle_avatar"
                         android:padding="12dp"
                         android:src="@drawable/ic_user"
@@ -51,7 +51,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:layout_marginStart="12dp"
+                        android:layout_marginStart="14dp"
                         android:orientation="vertical">
 
                         <TextView
@@ -61,13 +61,14 @@
                             android:text="Belum Login"
                             android:textSize="16sp"
                             android:textStyle="bold"
-                            android:textColor="#0F172A" />
+                            android:textColor="#0F172A"
+                            android:letterSpacing="0.01" />
 
                         <TextView
                             android:id="@+id/tvUserSub"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="2dp"
+                            android:layout_marginTop="3dp"
                             android:text="Masuk melalui tab PR.Social"
                             android:textSize="12sp"
                             android:textColor="#64748B" />
@@ -94,9 +95,10 @@
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
                             android:text="SALDO"
-                            android:textSize="12sp"
+                            android:textSize="11sp"
                             android:textStyle="bold"
-                            android:textColor="#64748B" />
+                            android:textColor="#64748B"
+                            android:letterSpacing="0.08" />
 
                         <TextView
                             android:id="@+id/tvLastUpdate"
@@ -110,7 +112,7 @@
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp"
+                        android:layout_marginTop="8dp"
                         android:orientation="horizontal"
                         android:gravity="center_vertical">
 
@@ -120,7 +122,7 @@
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
                             android:text="$0.0000"
-                            android:textSize="30sp"
+                            android:textSize="32sp"
                             android:textStyle="bold"
                             android:textColor="#0F172A" />
 
@@ -148,18 +150,24 @@
                         android:id="@+id/tvBalanceIdr"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
+                        android:layout_marginTop="6dp"
                         android:text=""
-                        android:textSize="13sp"
+                        android:textSize="12sp"
                         android:textStyle="bold"
-                        android:textColor="#2563EB"
+                        android:textColor="#1D4ED8"
                         android:visibility="gone" />
+
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:layout_marginTop="12dp"
+                        android:layout_marginBottom="10dp"
+                        android:background="#F1F5F9" />
 
                     <TextView
                         android:id="@+id/tvBalanceSub"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
                         android:text=""
                         android:textSize="12sp"
                         android:textColor="#64748B" />
@@ -201,7 +209,7 @@
                         android:paddingTop="10dp"
                         android:paddingBottom="10dp"
                         android:text="Buka PR.Social"
-                        android:textSize="13sp"
+                        android:textSize="12sp"
                         android:textStyle="bold"
                         android:textColor="#FFFFFF"
                         android:background="@drawable/bg_btn_primary"
@@ -232,7 +240,7 @@
                         android:id="@+id/tvAccountsSub"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="2dp"
+                        android:layout_marginTop="3dp"
                         android:text=""
                         android:textSize="12sp"
                         android:textColor="#64748B" />
@@ -267,7 +275,7 @@
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="10dp"
+                        android:layout_marginTop="12dp"
                         android:orientation="horizontal">
 
                         <TextView
@@ -288,10 +296,16 @@
                             android:textColor="#0F172A" />
                     </LinearLayout>
 
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:layout_marginTop="8dp"
+                        android:layout_marginBottom="8dp"
+                        android:background="#F1F5F9" />
+
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
                         android:orientation="horizontal">
 
                         <TextView
@@ -312,10 +326,16 @@
                             android:textColor="#0F172A" />
                     </LinearLayout>
 
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:layout_marginTop="8dp"
+                        android:layout_marginBottom="8dp"
+                        android:background="#F1F5F9" />
+
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
                         android:orientation="horizontal">
 
                         <TextView
@@ -336,10 +356,16 @@
                             android:textColor="#0F172A" />
                     </LinearLayout>
 
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:layout_marginTop="8dp"
+                        android:layout_marginBottom="8dp"
+                        android:background="#F1F5F9" />
+
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
                         android:orientation="horizontal">
 
                         <TextView
@@ -360,10 +386,16 @@
                             android:textColor="#0F172A" />
                     </LinearLayout>
 
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:layout_marginTop="8dp"
+                        android:layout_marginBottom="8dp"
+                        android:background="#F1F5F9" />
+
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
                         android:orientation="horizontal">
 
                         <TextView
@@ -384,10 +416,16 @@
                             android:textColor="#0F172A" />
                     </LinearLayout>
 
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:layout_marginTop="8dp"
+                        android:layout_marginBottom="8dp"
+                        android:background="#F1F5F9" />
+
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
                         android:orientation="horizontal">
 
                         <TextView
@@ -430,7 +468,7 @@
                         android:id="@+id/tvSpoofProfile"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
+                        android:layout_marginTop="3dp"
                         android:text="Profil: -"
                         android:textSize="12sp"
                         android:textColor="#64748B" />
@@ -441,12 +479,12 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="12dp"
                         android:gravity="center"
-                        android:padding="10dp"
+                        android:padding="11dp"
                         android:text="Pilih Perangkat"
-                        android:textSize="13sp"
+                        android:textSize="12sp"
                         android:textStyle="bold"
-                        android:textColor="#FFFFFF"
-                        android:background="@drawable/bg_btn_primary"
+                        android:textColor="#1D4ED8"
+                        android:background="@drawable/bg_btn_secondary"
                         android:clickable="true"
                         android:focusable="true" />
                 </LinearLayout>
@@ -532,7 +570,7 @@
         android:paddingRight="8dp"
         android:paddingTop="6dp"
         android:paddingBottom="6dp"
-        android:elevation="8dp">
+        android:elevation="6dp">
 
         <LinearLayout
             android:id="@+id/navDashboard"
@@ -548,8 +586,8 @@
 
             <ImageView
                 android:id="@+id/ivNavDashboard"
-                android:layout_width="24dp"
-                android:layout_height="24dp"
+                android:layout_width="22dp"
+                android:layout_height="22dp"
                 android:src="@drawable/ic_dashboard" />
 
             <TextView
@@ -576,8 +614,8 @@
 
             <ImageView
                 android:id="@+id/ivNavWeb"
-                android:layout_width="24dp"
-                android:layout_height="24dp"
+                android:layout_width="22dp"
+                android:layout_height="22dp"
                 android:src="@drawable/ic_globe" />
 
             <TextView

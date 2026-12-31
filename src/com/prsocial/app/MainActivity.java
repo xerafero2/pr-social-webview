@@ -419,7 +419,7 @@ public class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 30) {
             getWindow().setDecorFitsSystemWindows(true);
         }
-        getWindow().setStatusBarColor(Color.parseColor("#F4F6FB"));
+        getWindow().setStatusBarColor(Color.parseColor("#F8FAFC"));
         getWindow().setNavigationBarColor(Color.parseColor("#FFFFFF"));
         int flags = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
         if (Build.VERSION.SDK_INT >= 26) {
@@ -451,7 +451,7 @@ public class MainActivity extends Activity {
         boolean dashActive = currentTab == 0;
         navDashboard.setSelected(dashActive);
         navWeb.setSelected(!dashActive);
-        int active = Color.parseColor("#2563EB");
+        int active = Color.parseColor("#1D4ED8");
         int inactive = Color.parseColor("#64748B");
         ivNavDashboard.setColorFilter(dashActive ? active : inactive);
         ivNavWeb.setColorFilter(!dashActive ? active : inactive);
@@ -751,7 +751,7 @@ public class MainActivity extends Activity {
 
             LinearLayout row = new LinearLayout(this);
             row.setOrientation(LinearLayout.HORIZONTAL);
-            row.setPadding(0, dp(8), 0, dp(8));
+            row.setPadding(0, dp(10), 0, dp(10));
             row.setGravity(android.view.Gravity.CENTER_VERTICAL);
 
             LinearLayout texts = new LinearLayout(this);
@@ -761,7 +761,7 @@ public class MainActivity extends Activity {
             texts.setLayoutParams(tlp);
 
             TextView tvName = new TextView(this);
-            tvName.setText(platform + (current ? " (Utama)" : ""));
+            tvName.setText(platform + (current ? "  •  Utama" : ""));
             tvName.setTextSize(13f);
             tvName.setTypeface(Typeface.DEFAULT_BOLD);
             tvName.setTextColor(Color.parseColor("#0F172A"));
@@ -781,27 +781,31 @@ public class MainActivity extends Activity {
             else if (state.equalsIgnoreCase("banned")) stateLabel = "Diblokir";
             else if (state.equalsIgnoreCase("error")) stateLabel = "Error";
             else stateLabel = state;
+
             tvState.setText(stateLabel);
             tvState.setTextSize(11f);
             tvState.setTypeface(Typeface.DEFAULT_BOLD);
-            int bgColor = state.equalsIgnoreCase("ok")
-                    ? Color.parseColor("#DCFCE7")
-                    : Color.parseColor("#FEE2E2");
-            int fgColor = state.equalsIgnoreCase("ok")
-                    ? Color.parseColor("#166534")
-                    : Color.parseColor("#991B1B");
-            tvState.setBackgroundColor(bgColor);
-            tvState.setTextColor(fgColor);
-            tvState.setPadding(dp(8), dp(4), dp(8), dp(4));
+            if (state.equalsIgnoreCase("ok")) {
+                tvState.setBackgroundResource(R.drawable.bg_badge_ok);
+                tvState.setTextColor(Color.parseColor("#047857"));
+            } else if (state.equalsIgnoreCase("banned") || state.equalsIgnoreCase("error")) {
+                tvState.setBackgroundResource(R.drawable.bg_badge_bad);
+                tvState.setTextColor(Color.parseColor("#B91C1C"));
+            } else {
+                tvState.setBackgroundResource(R.drawable.bg_badge_neutral);
+                tvState.setTextColor(Color.parseColor("#475569"));
+            }
+            tvState.setPadding(dp(9), dp(4), dp(9), dp(4));
             row.addView(tvState);
 
             llAccountsList.addView(row);
 
             if (i < accounts.length() - 1) {
                 View divider = new View(this);
-                divider.setLayoutParams(new LinearLayout.LayoutParams(
-                        LinearLayout.LayoutParams.MATCH_PARENT, dp(1)));
-                divider.setBackgroundColor(Color.parseColor("#E2E8F0"));
+                LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT, dp(1));
+                divider.setLayoutParams(dlp);
+                divider.setBackgroundColor(Color.parseColor("#F1F5F9"));
                 llAccountsList.addView(divider);
             }
         }
