@@ -321,178 +321,44 @@
                         android:textStyle="bold"
                         android:textColor="#0F172A" />
 
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="12dp"
-                        android:orientation="horizontal">
-
-                        <TextView
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:text="ID"
-                            android:textSize="12sp"
-                            android:textColor="#64748B" />
-
-                        <TextView
-                            android:id="@+id/tvInfoId"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="-"
-                            android:textSize="12sp"
-                            android:textStyle="bold"
-                            android:textColor="#0F172A" />
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:orientation="horizontal">
+                        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="ID" android:textSize="12sp" android:textColor="#64748B" />
+                        <TextView android:id="@+id/tvInfoId" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="-" android:textSize="12sp" android:textStyle="bold" android:textColor="#0F172A" />
                     </LinearLayout>
 
-                    <View
-                        android:layout_width="match_parent"
-                        android:layout_height="1dp"
-                        android:layout_marginTop="8dp"
-                        android:layout_marginBottom="8dp"
-                        android:background="#F1F5F9" />
+                    <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginTop="8dp" android:layout_marginBottom="8dp" android:background="#F1F5F9" />
 
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal">
-
-                        <TextView
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:text="Email"
-                            android:textSize="12sp"
-                            android:textColor="#64748B" />
-
-                        <TextView
-                            android:id="@+id/tvInfoEmail"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="-"
-                            android:textSize="12sp"
-                            android:textStyle="bold"
-                            android:textColor="#0F172A" />
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+                        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Email" android:textSize="12sp" android:textColor="#64748B" />
+                        <TextView android:id="@+id/tvInfoEmail" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="-" android:textSize="12sp" android:textStyle="bold" android:textColor="#0F172A" />
                     </LinearLayout>
 
-                    <View
-                        android:layout_width="match_parent"
-                        android:layout_height="1dp"
-                        android:layout_marginTop="8dp"
-                        android:layout_marginBottom="8dp"
-                        android:background="#F1F5F9" />
+                    <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginTop="8dp" android:layout_marginBottom="8dp" android:background="#F1F5F9" />
 
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal">
-
-                        <TextView
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:text="Kode Referral"
-                            android:textSize="12sp"
-                            android:textColor="#64748B" />
-
-                        <TextView
-                            android:id="@+id/tvInfoRef"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="-"
-                            android:textSize="12sp"
-                            android:textStyle="bold"
-                            android:textColor="#0F172A" />
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+                        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Kode Referral" android:textSize="12sp" android:textColor="#64748B" />
+                        <TextView android:id="@+id/tvInfoRef" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="-" android:textSize="12sp" android:textStyle="bold" android:textColor="#0F172A" />
                     </LinearLayout>
 
-                    <View
-                        android:layout_width="match_parent"
-                        android:layout_height="1dp"
-                        android:layout_marginTop="8dp"
-                        android:layout_marginBottom="8dp"
-                        android:background="#F1F5F9" />
+                    <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginTop="8dp" android:layout_marginBottom="8dp" android:background="#F1F5F9" />
 
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal">
-
-                        <TextView
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:text="Role"
-                            android:textSize="12sp"
-                            android:textColor="#64748B" />
-
-                        <TextView
-                            android:id="@+id/tvInfoRole"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="-"
-                            android:textSize="12sp"
-                            android:textStyle="bold"
-                            android:textColor="#0F172A" />
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+                        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Role" android:textSize="12sp" android:textColor="#64748B" />
+                        <TextView android:id="@+id/tvInfoRole" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="-" android:textSize="12sp" android:textStyle="bold" android:textColor="#0F172A" />
                     </LinearLayout>
 
-                    <View
-                        android:layout_width="match_parent"
-                        android:layout_height="1dp"
-                        android:layout_marginTop="8dp"
-                        android:layout_marginBottom="8dp"
-                        android:background="#F1F5F9" />
+                    <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginTop="8dp" android:layout_marginBottom="8dp" android:background="#F1F5F9" />
 
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal">
-
-                        <TextView
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:text="Status"
-                            android:textSize="12sp"
-                            android:textColor="#64748B" />
-
-                        <TextView
-                            android:id="@+id/tvInfoStatus"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="-"
-                            android:textSize="12sp"
-                            android:textStyle="bold"
-                            android:textColor="#0F172A" />
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+                        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Status" android:textSize="12sp" android:textColor="#64748B" />
+                        <TextView android:id="@+id/tvInfoStatus" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="-" android:textSize="12sp" android:textStyle="bold" android:textColor="#0F172A" />
                     </LinearLayout>
 
-                    <View
-                        android:layout_width="match_parent"
-                        android:layout_height="1dp"
-                        android:layout_marginTop="8dp"
-                        android:layout_marginBottom="8dp"
-                        android:background="#F1F5F9" />
+                    <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginTop="8dp" android:layout_marginBottom="8dp" android:background="#F1F5F9" />
 
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal">
-
-                        <TextView
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:text="Terdaftar"
-                            android:textSize="12sp"
-                            android:textColor="#64748B" />
-
-                        <TextView
-                            android:id="@+id/tvInfoCreated"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="-"
-                            android:textSize="12sp"
-                            android:textStyle="bold"
-                            android:textColor="#0F172A" />
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+                        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Terdaftar" android:textSize="12sp" android:textColor="#64748B" />
+                        <TextView android:id="@+id/tvInfoCreated" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="-" android:textSize="12sp" android:textStyle="bold" android:textColor="#0F172A" />
                     </LinearLayout>
                 </LinearLayout>
 
@@ -505,37 +371,9 @@
                     android:background="@drawable/bg_card"
                     android:padding="16dp">
 
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="Profil Perangkat"
-                        android:textSize="14sp"
-                        android:textStyle="bold"
-                        android:textColor="#0F172A" />
-
-                    <TextView
-                        android:id="@+id/tvSpoofProfile"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="3dp"
-                        android:text="Profil: -"
-                        android:textSize="12sp"
-                        android:textColor="#64748B" />
-
-                    <TextView
-                        android:id="@+id/btnSelectProfile"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="12dp"
-                        android:gravity="center"
-                        android:padding="11dp"
-                        android:text="Pilih Perangkat"
-                        android:textSize="12sp"
-                        android:textStyle="bold"
-                        android:textColor="#1D4ED8"
-                        android:background="@drawable/bg_btn_secondary"
-                        android:clickable="true"
-                        android:focusable="true" />
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Profil Perangkat" android:textSize="14sp" android:textStyle="bold" android:textColor="#0F172A" />
+                    <TextView android:id="@+id/tvSpoofProfile" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="3dp" android:text="Profil: -" android:textSize="12sp" android:textColor="#64748B" />
+                    <TextView android:id="@+id/btnSelectProfile" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:gravity="center" android:padding="11dp" android:text="Pilih Perangkat" android:textSize="12sp" android:textStyle="bold" android:textColor="#1D4ED8" android:background="@drawable/bg_btn_secondary" android:clickable="true" android:focusable="true" />
                 </LinearLayout>
             </LinearLayout>
         </ScrollView>
@@ -549,7 +387,6 @@
             android:background="#FFFFFF"
             android:visibility="gone">
 
-            <!-- Custom URL Bar -->
             <LinearLayout
                 android:id="@+id/urlBarContainer"
                 android:layout_width="match_parent"
@@ -621,60 +458,14 @@
         android:paddingBottom="6dp"
         android:elevation="6dp">
 
-        <LinearLayout
-            android:id="@+id/navDashboard"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:orientation="vertical"
-            android:gravity="center"
-            android:padding="6dp"
-            android:background="@drawable/bg_nav_item"
-            android:clickable="true"
-            android:focusable="true">
-
-            <ImageView
-                android:id="@+id/ivNavDashboard"
-                android:layout_width="22dp"
-                android:layout_height="22dp"
-                android:src="@drawable/ic_dashboard" />
-
-            <TextView
-                android:id="@+id/navDashboardLabel"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:text="Dashboard"
-                android:textSize="11sp"
-                android:textColor="#64748B" />
+        <LinearLayout android:id="@+id/navDashboard" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:gravity="center" android:padding="6dp" android:background="@drawable/bg_nav_item" android:clickable="true" android:focusable="true">
+            <ImageView android:id="@+id/ivNavDashboard" android:layout_width="22dp" android:layout_height="22dp" android:src="@drawable/ic_dashboard" />
+            <TextView android:id="@+id/navDashboardLabel" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:text="Dashboard" android:textSize="11sp" android:textColor="#64748B" />
         </LinearLayout>
 
-        <LinearLayout
-            android:id="@+id/navWeb"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:orientation="vertical"
-            android:gravity="center"
-            android:padding="6dp"
-            android:background="@drawable/bg_nav_item"
-            android:clickable="true"
-            android:focusable="true">
-
-            <ImageView
-                android:id="@+id/ivNavWeb"
-                android:layout_width="22dp"
-                android:layout_height="22dp"
-                android:src="@drawable/ic_globe" />
-
-            <TextView
-                android:id="@+id/navWebLabel"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:text="PR.Social"
-                android:textSize="11sp"
-                android:textColor="#64748B" />
+        <LinearLayout android:id="@+id/navWeb" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:gravity="center" android:padding="6dp" android:background="@drawable/bg_nav_item" android:clickable="true" android:focusable="true">
+            <ImageView android:id="@+id/ivNavWeb" android:layout_width="22dp" android:layout_height="22dp" android:src="@drawable/ic_globe" />
+            <TextView android:id="@+id/navWebLabel" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:text="PR.Social" android:textSize="11sp" android:textColor="#64748B" />
         </LinearLayout>
     </LinearLayout>
 </LinearLayout>

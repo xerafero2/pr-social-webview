@@ -237,7 +237,6 @@ public class MainActivity extends Activity {
                 return info != null && info.isConnected();
             }
         } catch (SecurityException e) {
-            // Permission belum ada → biarkan fetch yang menentukan
             return true;
         } catch (Exception e) {
             return true;
@@ -603,16 +602,12 @@ public class MainActivity extends Activity {
 
     private void refreshDashboard(boolean manual) {
         manualFetch = manual;
-
         if (isFetching && !manual) return;
 
-        // 1) Cek koneksi dulu (fast fail)
         if (!isNetworkAvailable()) {
             showNetworkError(manual);
             return;
         }
-
-        // 2) Cek token
         if (!hasTokenCookie()) {
             showNotLogged(manual);
             return;
@@ -936,7 +931,6 @@ public class MainActivity extends Activity {
         }
     }
 
-    // ====== STATE: TIDAK ADA JARINGAN ======
     private void showNetworkError(boolean manual) {
         isFetching = false;
         manualFetch = false;
