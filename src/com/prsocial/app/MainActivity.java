@@ -303,11 +303,13 @@ public class MainActivity extends Activity {
                 conn.setRequestProperty("User-Agent", spoofUa);
                 conn.setRequestProperty("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8");
                 conn.setRequestProperty("Accept-Language", "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7");
-                conn.setRequestProperty("Upgrade-Insecure-Requests", "1");
+                if (hop == 0) {
+                    conn.setRequestProperty("Upgrade-Insecure-Requests", "1");
+                    conn.setRequestProperty("Sec-Fetch-User", "?1");
+                }
                 conn.setRequestProperty("Sec-Fetch-Site", secFetchSite(referer, currentUrl));
                 conn.setRequestProperty("Sec-Fetch-Mode", "navigate");
                 conn.setRequestProperty("Sec-Fetch-Dest", "document");
-                conn.setRequestProperty("Sec-Fetch-User", "?1");
                 conn.setRequestProperty("Sec-CH-UA-Mobile", "?1");
                 conn.setRequestProperty("Sec-CH-UA-Platform", "\"Android\"");
                 conn.setRequestProperty("Sec-CH-UA-Platform-Version", "\"" + spoofProfile.platformVersion() + "\"");
@@ -338,6 +340,8 @@ public class MainActivity extends Activity {
                             for (String v : e.getValue()) {
                                 CookieManager.getInstance().setCookie(currentUrl, v);
                             }
+                            CookieManager.getInstance().flush();
+                            try { Thread.sleep(30); } catch (InterruptedException ignored) {}
                             continue;
                         }
                         if (kl.equals("content-security-policy")
