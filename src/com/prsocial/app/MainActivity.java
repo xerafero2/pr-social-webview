@@ -9,6 +9,7 @@ import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.util.Log;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.inputmethod.EditorInfo;
@@ -94,6 +95,7 @@ public class MainActivity extends Activity {
         setContentView(R.layout.activity_main);
 
         setupWindowSystemBars();
+        try { new java.io.File(getExternalFilesDir(null), "prweb.log").delete(); } catch (Exception ignored) {}
 
         dashboardScroll = findViewById(R.id.dashboardScroll);
         webContainer = findViewById(R.id.webContainer);
@@ -139,6 +141,7 @@ public class MainActivity extends Activity {
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
+        s.setSupportMultipleWindows(false);
 
         CookieManager cm = CookieManager.getInstance();
         cm.setAcceptCookie(true);
@@ -153,7 +156,13 @@ public class MainActivity extends Activity {
         rebuildSpoofUa();
         updateSpoofLabel();
 
-        webView.setWebChromeClient(new WebChromeClient());
+        webView.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onConsoleMessage(android.webkit.ConsoleMessage cm) {
+                dlog("console: " + cm.message() + " @ " + cm.sourceId() + ":" + cm.lineNumber());
+                return true;
+            }
+        });
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
@@ -165,9 +174,29 @@ public class MainActivity extends Activity {
                 String scheme = uri.getScheme();
                 if (!"http".equalsIgnoreCase(scheme) && !"https".equalsIgnoreCase(scheme)) return null;
                 try {
+                    dlog("main-frame GET: " + uri);
                     return interceptMainFrame(uri.toString(), request);
                 } catch (Exception e) {
                     return null;
+                }
+            }
+
+            @Override
+            public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
+                dlog("onPageStarted: " + url);
+            }
+
+            @Override
+            public void onReceivedError(WebView view, WebResourceRequest req, android.webkit.WebResourceError err) {
+                if (req != null && req.isForMainFrame()) {
+                    dlog("ERR " + req.getUrl() + " :: " + err.getDescription());
+                }
+            }
+
+            @Override
+            public void onReceivedHttpError(WebView view, WebResourceRequest req, WebResourceResponse resp) {
+                if (req != null && req.isForMainFrame()) {
+                    dlog("HTTPERR " + req.getUrl() + " :: " + resp.getStatusCode());
                 }
             }
 
@@ -274,6 +303,11 @@ public class MainActivity extends Activity {
                 conn.setRequestProperty("User-Agent", spoofUa);
                 conn.setRequestProperty("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8");
                 conn.setRequestProperty("Accept-Language", "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7");
+                conn.setRequestProperty("Upgrade-Insecure-Requests", "1");
+                conn.setRequestProperty("Sec-Fetch-Site", secFetchSite(referer, currentUrl));
+                conn.setRequestProperty("Sec-Fetch-Mode", "navigate");
+                conn.setRequestProperty("Sec-Fetch-Dest", "document");
+                conn.setRequestProperty("Sec-Fetch-User", "?1");
                 conn.setRequestProperty("Sec-CH-UA-Mobile", "?1");
                 conn.setRequestProperty("Sec-CH-UA-Platform", "\"Android\"");
                 conn.setRequestProperty("Sec-CH-UA-Platform-Version", "\"" + spoofProfile.platformVersion() + "\"");
@@ -291,6 +325,7 @@ public class MainActivity extends Activity {
 
                 int code = conn.getResponseCode();
                 String reason = conn.getResponseMessage();
+                dlog("hop " + hop + " " + currentUrl + " => " + code + " loc=" + conn.getHeaderField("Location"));
                 Map<String, List<String>> rawHeaders = conn.getHeaderFields();
                 Map<String, String> respHeaders = new HashMap<>();
 
@@ -362,7 +397,11 @@ public class MainActivity extends Activity {
                     }
                 }
 
-                if (code == 200 && mime.contains("html")) {
+                boolean challenge = isChallengeUrl(currentUrl);
+                if (challenge) {
+                    dlog("challenge page (skip inject): " + currentUrl);
+                }
+                if (!challenge && code == 200 && mime.contains("html")) {
                     String html = new String(body, charset);
 
                     String spoofScript = "";
@@ -411,6 +450,36 @@ public class MainActivity extends Activity {
             }
         }
         return null;
+    }
+
+    private void dlog(String msg) {
+        Log.d("PRWeb", msg);
+        try {
+            java.io.File f = new java.io.File(getExternalFilesDir(null), "prweb.log");
+            java.io.FileWriter w = new java.io.FileWriter(f, true);
+            w.write(new java.text.SimpleDateFormat("HH:mm:ss", Locale.US).format(new java.util.Date())
+                    + " " + msg + "\n");
+            w.close();
+        } catch (Exception ignored) {}
+    }
+
+    private boolean isChallengeUrl(String u) {
+        if (u == null) return false;
+        String l = u.toLowerCase(Locale.US);
+        return l.contains("captcha") || l.contains("challenge")
+                || l.contains("/cdn-cgi/") || l.contains("turnstile")
+                || l.contains("recaptcha");
+    }
+
+    private String secFetchSite(String prev, String cur) {
+        if (prev == null) return "none";
+        try {
+            String h1 = new URL(prev).getHost();
+            String h2 = new URL(cur).getHost();
+            return (h1 != null && h1.equalsIgnoreCase(h2)) ? "same-origin" : "cross-site";
+        } catch (Exception e) {
+            return "cross-site";
+        }
     }
 
     private URL resolveUrl(String base, String location) {
