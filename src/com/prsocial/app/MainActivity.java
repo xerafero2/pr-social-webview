@@ -31,6 +31,7 @@ import org.json.JSONObject;
 import java.io.BufferedReader;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
@@ -46,8 +47,13 @@ import java.util.Map;
 import java.util.Random;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.zip.GZIPInputStream;
+import java.util.zip.InflaterInputStream;
 
 public class MainActivity extends Activity {
+
+    private static final int MAX_REDIRECT_HOPS = 8;
+    private static final Pattern TOKEN_COOKIE_PATTERN = Pattern.compile("(^|;\\s*)token=");
 
     private WebView webView;
     private EditText etUrl;
@@ -78,6 +84,8 @@ public class MainActivity extends Activity {
     private String realChromeFull = "152.0.7977.54";
     private int realChromeMajor = 152;
     private String spoofUa = "";
+
+    private String lastAutoRefreshCookie = null;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -179,9 +187,16 @@ public class MainActivity extends Activity {
                 if (url != null && url.contains("pr.social")) {
                     injectBottomNavFix(view);
                     if (hasTokenCookie()) {
-                        refreshDashboard(false);
-                    } else if (loggedIn) {
-                        runOnUiThread(() -> showNotLogged(false));
+                        String cookies = getCookies();
+                        if (!cookies.equals(lastAutoRefreshCookie)) {
+                            lastAutoRefreshCookie = cookies;
+                            refreshDashboard(false);
+                        }
+                    } else {
+                        lastAutoRefreshCookie = null;
+                        if (loggedIn) {
+                            runOnUiThread(() -> showNotLogged(false));
+                        }
                     }
                 }
             }
@@ -203,7 +218,21 @@ public class MainActivity extends Activity {
         });
 
         switchTab(0);
-        refreshDashboard(false);
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (webView != null) {
+            try {
+                webView.loadUrl("about:blank");
+                webView.stopLoading();
+                webView.setWebChromeClient(null);
+                webView.setWebViewClient(new WebViewClient());
+                webView.destroy();
+            } catch (Exception ignored) {}
+            webView = null;
+        }
+        super.onDestroy();
     }
 
     private int getSavedProfileIndex() {
@@ -228,117 +257,204 @@ public class MainActivity extends Activity {
         webView.loadUrl(url, buildClientHintHeaders());
     }
 
-    private WebResourceResponse interceptMainFrame(String urlStr, WebResourceRequest request) throws Exception {
-        HttpURLConnection conn = null;
-        try {
-            URL url = new URL(urlStr);
-            conn = (HttpURLConnection) url.openConnection();
-            conn.setRequestMethod("GET");
-            conn.setConnectTimeout(15000);
-            conn.setReadTimeout(15000);
-            conn.setInstanceFollowRedirects(false);
+    private WebResourceResponse interceptMainFrame(String urlStr, WebResourceRequest request) {
+        String currentUrl = urlStr;
+        String referer = null;
 
-            conn.setRequestProperty("User-Agent", spoofUa);
-            conn.setRequestProperty("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8");
-            conn.setRequestProperty("Accept-Language", "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7");
-            conn.setRequestProperty("Sec-CH-UA-Mobile", "?1");
-            conn.setRequestProperty("Sec-CH-UA-Platform", "\"Android\"");
-            conn.setRequestProperty("Sec-CH-UA-Platform-Version", "\"" + spoofProfile.platformVersion() + "\"");
-            conn.setRequestProperty("Sec-CH-UA-Model", "\"" + spoofProfile.model + "\"");
-            conn.setRequestProperty("Sec-CH-UA", "\"Not)A;Brand\";v=\"24\", \"Chromium\";v=\"" + realChromeMajor + "\", \"Google Chrome\";v=\"" + realChromeMajor + "\"");
-            conn.setRequestProperty("Sec-CH-UA-Full-Version-List", "\"Not)A;Brand\";v=\"24.0.0.0\", \"Chromium\";v=\"" + realChromeFull + "\", \"Google Chrome\";v=\"" + realChromeFull + "\"");
+        for (int hop = 0; hop < MAX_REDIRECT_HOPS; hop++) {
+            HttpURLConnection conn = null;
+            try {
+                URL url = new URL(currentUrl);
+                conn = (HttpURLConnection) url.openConnection();
+                conn.setRequestMethod("GET");
+                conn.setConnectTimeout(15000);
+                conn.setReadTimeout(15000);
+                conn.setInstanceFollowRedirects(false);
 
-            String cookies = CookieManager.getInstance().getCookie(urlStr);
-            if (cookies != null && !cookies.isEmpty()) {
-                conn.setRequestProperty("Cookie", cookies);
-            }
+                conn.setRequestProperty("User-Agent", spoofUa);
+                conn.setRequestProperty("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8");
+                conn.setRequestProperty("Accept-Language", "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7");
+                conn.setRequestProperty("Sec-CH-UA-Mobile", "?1");
+                conn.setRequestProperty("Sec-CH-UA-Platform", "\"Android\"");
+                conn.setRequestProperty("Sec-CH-UA-Platform-Version", "\"" + spoofProfile.platformVersion() + "\"");
+                conn.setRequestProperty("Sec-CH-UA-Model", "\"" + spoofProfile.model + "\"");
+                conn.setRequestProperty("Sec-CH-UA", "\"Not)A;Brand\";v=\"24\", \"Chromium\";v=\"" + realChromeMajor + "\", \"Google Chrome\";v=\"" + realChromeMajor + "\"");
+                conn.setRequestProperty("Sec-CH-UA-Full-Version-List", "\"Not)A;Brand\";v=\"24.0.0.0\", \"Chromium\";v=\"" + realChromeFull + "\", \"Google Chrome\";v=\"" + realChromeFull + "\"");
+                if (referer != null) {
+                    conn.setRequestProperty("Referer", referer);
+                }
 
-            int code = conn.getResponseCode();
-            String reason = conn.getResponseMessage();
-            Map<String, List<String>> rawHeaders = conn.getHeaderFields();
-            Map<String, String> respHeaders = new HashMap<>();
-            if (rawHeaders != null) {
-                for (Map.Entry<String, List<String>> e : rawHeaders.entrySet()) {
-                    String k = e.getKey();
-                    if (k == null) continue;
-                    String kl = k.toLowerCase(Locale.US);
-                    if (kl.equals("set-cookie")) {
-                        for (String v : e.getValue()) {
-                            CookieManager.getInstance().setCookie(urlStr, v);
+                String cookies = CookieManager.getInstance().getCookie(currentUrl);
+                if (cookies != null && !cookies.isEmpty()) {
+                    conn.setRequestProperty("Cookie", cookies);
+                }
+
+                int code = conn.getResponseCode();
+                String reason = conn.getResponseMessage();
+                Map<String, List<String>> rawHeaders = conn.getHeaderFields();
+                Map<String, String> respHeaders = new HashMap<>();
+
+                if (rawHeaders != null) {
+                    for (Map.Entry<String, List<String>> e : rawHeaders.entrySet()) {
+                        String k = e.getKey();
+                        if (k == null) continue;
+                        String kl = k.toLowerCase(Locale.US);
+                        if (kl.equals("set-cookie")) {
+                            for (String v : e.getValue()) {
+                                CookieManager.getInstance().setCookie(currentUrl, v);
+                            }
+                            continue;
                         }
+                        if (kl.equals("content-security-policy")
+                                || kl.equals("content-security-policy-report-only")
+                                || kl.equals("content-length")
+                                || kl.equals("content-encoding")
+                                || kl.equals("transfer-encoding")) {
+                            continue;
+                        }
+                        if (e.getValue() != null && !e.getValue().isEmpty()) {
+                            respHeaders.put(k, e.getValue().get(0));
+                        }
+                    }
+                }
+
+                if (code >= 300 && code < 400) {
+                    String loc = conn.getHeaderField("Location");
+                    if (loc != null && !loc.isEmpty()) {
+                        URL nextUrl = resolveUrl(currentUrl, loc);
+                        conn.disconnect();
+                        conn = null;
+                        if (nextUrl == null) return null;
+                        String nextStr = nextUrl.toString();
+                        String nextScheme = nextUrl.getProtocol();
+                        if (!"http".equalsIgnoreCase(nextScheme) && !"https".equalsIgnoreCase(nextScheme)) {
+                            return null;
+                        }
+                        referer = currentUrl;
+                        currentUrl = nextStr;
                         continue;
                     }
-                    if (kl.equals("content-security-policy") || kl.equals("content-security-policy-report-only")
-                            || kl.equals("content-length") || kl.equals("content-encoding")
-                            || kl.equals("transfer-encoding")) {
-                        continue;
-                    }
-                    if (e.getValue() != null && !e.getValue().isEmpty()) {
-                        respHeaders.put(k, e.getValue().get(0));
-                    }
+                    conn.disconnect();
+                    return new WebResourceResponse("text/html", "utf-8", code,
+                            reason != null ? reason : "Redirect", respHeaders,
+                            new ByteArrayInputStream(new byte[0]));
                 }
-            }
 
-            if (code >= 300 && code < 400) {
-                String loc = conn.getHeaderField("Location");
-                if (loc != null && !loc.isEmpty()) {
-                    respHeaders.put("Location", loc);
-                    return new WebResourceResponse("text/html", "utf-8", code, reason != null ? reason : "Redirect", respHeaders, new ByteArrayInputStream(new byte[0]));
-                }
-            }
-
-            String contentType = conn.getContentType();
-            if (contentType == null) contentType = "text/html";
-            String mime = contentType.split(";")[0].trim();
-            String charset = "utf-8";
-            if (contentType.toLowerCase(Locale.US).contains("charset=")) {
-                String[] parts = contentType.split("charset=");
-                if (parts.length > 1) {
-                    charset = parts[1].split(";")[0].trim();
-                }
-            }
-
-            if (code == 200 && mime.contains("html")) {
-                InputStream is = conn.getInputStream();
-                ByteArrayOutputStream baos = new ByteArrayOutputStream();
-                byte[] buf = new byte[8192];
-                int n;
-                while ((n = is.read(buf)) != -1) baos.write(buf, 0, n);
-                is.close();
-
-                String html = new String(baos.toByteArray(), charset);
-                String spoofScript = "<script>" + DeviceSpoof.buildMainSpoof(spoofProfile, spoofSeed, realChromeFull, realChromeMajor) + "</script>";
-
-                html = html.replaceAll("(?i)http-equiv\\s*=\\s*[\"']Content-Security-Policy[\"']", "http-equiv=\"X-Disabled-CSP\"");
-                html = html.replaceAll("(?i)http-equiv\\s*=\\s*[\"']Content-Security-Policy-Report-Only[\"']", "http-equiv=\"X-Disabled-CSP-RO\"");
-
-                int headIdx = html.toLowerCase(Locale.US).indexOf("<head");
-                if (headIdx >= 0) {
-                    int headClose = html.indexOf('>', headIdx);
-                    if (headClose >= 0) {
-                        html = html.substring(0, headClose + 1) + spoofScript + html.substring(headClose + 1);
-                    } else {
-                        html = spoofScript + html;
-                    }
-                } else {
-                    int bodyIdx = html.toLowerCase(Locale.US).indexOf("<body");
-                    if (bodyIdx >= 0) {
-                        html = html.substring(0, bodyIdx) + spoofScript + html.substring(bodyIdx);
-                    } else {
-                        html = spoofScript + html;
-                    }
-                }
+                byte[] body = readResponseBody(conn, code);
+                String contentEncoding = conn.getContentEncoding();
                 conn.disconnect();
-                return new WebResourceResponse(mime, charset, code, reason != null ? reason : "OK", respHeaders, new ByteArrayInputStream(html.getBytes(charset)));
-            } else {
-                InputStream is = (code >= 200 && code < 400) ? conn.getInputStream() : conn.getErrorStream();
-                if (is == null) is = new ByteArrayInputStream(new byte[0]);
-                return new WebResourceResponse(mime, charset, code, reason != null ? reason : "OK", respHeaders, is);
+                conn = null;
+
+                String ctHeader = null;
+                for (Map.Entry<String, String> e : respHeaders.entrySet()) {
+                    if (e.getKey().equalsIgnoreCase("content-type")) {
+                        ctHeader = e.getValue();
+                        break;
+                    }
+                }
+                if (ctHeader == null) ctHeader = "text/html";
+                String mime = ctHeader.split(";")[0].trim();
+                String charset = "utf-8";
+                if (ctHeader.toLowerCase(Locale.US).contains("charset=")) {
+                    String[] parts = ctHeader.split("charset=");
+                    if (parts.length > 1) {
+                        charset = parts[1].split(";")[0].trim();
+                    }
+                }
+
+                if (code == 200 && mime.contains("html")) {
+                    String html = new String(body, charset);
+
+                    String spoofScript = "";
+                    try {
+                        String js = DeviceSpoof.buildMainSpoof(spoofProfile, spoofSeed, realChromeFull, realChromeMajor);
+                        if (js != null) spoofScript = "<script>" + js + "</script>";
+                    } catch (Exception ignored) {}
+
+                    html = html.replaceAll(
+                            "(?i)http-equiv\\s*=\\s*[\"']Content-Security-Policy[\"']",
+                            "http-equiv=\"X-Disabled-CSP\"");
+                    html = html.replaceAll(
+                            "(?i)http-equiv\\s*=\\s*[\"']Content-Security-Policy-Report-Only[\"']",
+                            "http-equiv=\"X-Disabled-CSP-RO\"");
+
+                    if (!spoofScript.isEmpty()) {
+                        int headIdx = html.toLowerCase(Locale.US).indexOf("<head");
+                        if (headIdx >= 0) {
+                            int headClose = html.indexOf('>', headIdx);
+                            if (headClose >= 0) {
+                                html = html.substring(0, headClose + 1)
+                                        + spoofScript
+                                        + html.substring(headClose + 1);
+                            } else {
+                                html = spoofScript + html;
+                            }
+                        } else {
+                            int bodyIdx = html.toLowerCase(Locale.US).indexOf("<body");
+                            if (bodyIdx >= 0) {
+                                html = html.substring(0, bodyIdx) + spoofScript + html.substring(bodyIdx);
+                            } else {
+                                html = spoofScript + html;
+                            }
+                        }
+                    }
+                    body = html.getBytes(charset);
+                }
+
+                return new WebResourceResponse(mime, charset, code,
+                        reason != null ? reason : "OK", respHeaders,
+                        new ByteArrayInputStream(body));
+
+            } catch (Exception e) {
+                if (conn != null) conn.disconnect();
+                return null;
             }
+        }
+        return null;
+    }
+
+    private URL resolveUrl(String base, String location) {
+        try {
+            return new URL(new URL(base), location);
         } catch (Exception e) {
-            if (conn != null) conn.disconnect();
             return null;
         }
+    }
+
+    private byte[] readResponseBody(HttpURLConnection conn, int code) throws IOException {
+        InputStream is = (code >= 200 && code < 400) ? conn.getInputStream() : conn.getErrorStream();
+        if (is == null) return new byte[0];
+
+        ByteArrayOutputStream baos = new ByteArrayOutputStream();
+        byte[] buf = new byte[8192];
+        int n;
+        try {
+            while ((n = is.read(buf)) != -1) baos.write(buf, 0, n);
+        } finally {
+            try { is.close(); } catch (IOException ignored) {}
+        }
+        byte[] data = baos.toByteArray();
+
+        String encoding = conn.getContentEncoding();
+        if (encoding != null && !encoding.isEmpty()) {
+            String enc = encoding.toLowerCase(Locale.US);
+            try {
+                if (enc.contains("gzip")) {
+                    try (GZIPInputStream gz = new GZIPInputStream(new ByteArrayInputStream(data))) {
+                        ByteArrayOutputStream out = new ByteArrayOutputStream();
+                        while ((n = gz.read(buf)) != -1) out.write(buf, 0, n);
+                        data = out.toByteArray();
+                    }
+                } else if (enc.contains("deflate")) {
+                    try (InflaterInputStream inf = new InflaterInputStream(new ByteArrayInputStream(data))) {
+                        ByteArrayOutputStream out = new ByteArrayOutputStream();
+                        while ((n = inf.read(buf)) != -1) out.write(buf, 0, n);
+                        data = out.toByteArray();
+                    }
+                }
+            } catch (IOException ignored) {}
+        }
+        return data;
     }
 
     private int getInstallSeed() {
@@ -547,7 +663,7 @@ public class MainActivity extends Activity {
     }
 
     private boolean hasTokenCookie() {
-        return getCookies().contains("token=");
+        return TOKEN_COOKIE_PATTERN.matcher(getCookies()).find();
     }
 
     private void updateIdrDisplay() {
